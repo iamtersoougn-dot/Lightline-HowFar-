@@ -87,6 +87,43 @@ await test('chat: Gemini request format, reply parsing and number check', async 
   ok(missing.code === 502, `unknown model → 502, got ${missing.code}`);
 });
 
+await test('chat: daily cap on paid AI calls, repeat answers reused, limit by IP only', async () => {
+  let calls = 0;
+  const llm = (async () => { calls++; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'You go need like 20L.' }] } }] })); }) as any;
+  const handler = createAgentChatHandler({ provider: 'gemini', apiKey: 'k', model: 'm', fetchImpl: llm, dailyLimit: 2, rateLimit: { max: 100, windowMs: 60_000 } });
+  const ask = async (q: string, headers: Record<string, string> = {}) => {
+    const res = mockRes();
+    await handler({ body: { question: q, lang: 'pcm', draft: 'Buy like 20L.', facts: { a: 20 } }, headers, ip: '5.5.5.5' } as any, res);
+    return res;
+  };
+  const first = await ask('How much fuel?');
+  const again = await ask('how much   FUEL?');
+  ok(first.code === 200 && again.body?.cached === true && calls === 1, `repeat reused (calls ${calls})`);
+  await ask('Second question?');
+  const over = await ask('Third question?');
+  ok(over.code === 503 && calls === 2, `daily cap → 503 after 2 calls, got ${over.code} / ${calls}`);
+  ok(chatOptionsFromEnv({ GEMINI_API_KEY: 'k', GUIDE_DAILY_LIMIT: '50' }).dailyLimit === 50, 'cap from GUIDE_DAILY_LIMIT');
+  ok(chatOptionsFromEnv({ GEMINI_API_KEY: 'k' }).dailyLimit === 300, 'default cap 300');
+
+  const limited = createAgentChatHandler({ provider: 'gemini', apiKey: 'k', model: 'm', fetchImpl: llm, rateLimit: { max: 1, windowMs: 60_000 } });
+  const codes: number[] = [];
+  for (const id of ['a', 'b']) {
+    const res = mockRes();
+    await limited({ body: { question: `q${id}`, lang: 'en', draft: 'x', facts: {} }, headers: { 'x-device-id': id }, ip: '6.6.6.6' } as any, res);
+    codes.push(res.code);
+  }
+  ok(codes[1] === 429, `changing a header must not dodge the limit: ${codes}`);
+});
+
+await test('outbox: at most 500 reports wait offline, newest kept', async () => {
+  const { OfflineSyncEngine } = await import('../src/services/offlineSyncEngine');
+  const many = Array.from({ length: 600 }, (_, i) => ({ mutationId: `m${i}`, type: 'PING_POWER' as const, payload: {}, createdAtIso: '', retryCount: 0 }));
+  OfflineSyncEngine.saveOutbox(many);
+  const kept = OfflineSyncEngine.getOutbox();
+  ok(kept.length === 500 && kept[0].mutationId === 'm100' && kept[499].mutationId === 'm599', `kept ${kept.length}`);
+  OfflineSyncEngine.saveOutbox([]);
+});
+
 await test('sync: report times are kept within bounds', () => {
   const now = new Date('2026-11-10T12:00:00Z');
   ok(reportTime('2026-11-10T13:00:00Z', now).getTime() === now.getTime(), 'future → now');
@@ -143,6 +180,26 @@ if (!TEST_DB) {
     ok(cap && cap.current_state === 'UNKNOWN', 'unreported areas say UNKNOWN');
   });
 
+  await test('db: area status is a recency-weighted vote; old reports expire', async () => {
+    const ping = (zone: string, state: string, minsAgo: number, id: string) =>
+      db.query(`INSERT INTO power_pings (client_mutation_id, zone_id, grid_state, created_at) VALUES ($1, $2, $3, NOW() - ($4 || ' minutes')::interval)`, [id, zone, state, String(minsAgo)]);
+    // One stray tap can't overrule three neighbours from 10 minutes ago
+    for (let i = 0; i < 3; i++) await ping('kn-capital', 'OFF_GRID', 10, `v-kn-${i}`);
+    await ping('kn-capital', 'ON_GRID', 1, 'v-kn-x');
+    // A real change wins quickly: light back 5 minutes ago after a long outage
+    for (let i = 0; i < 4; i++) await ping('kd-capital', 'OFF_GRID', 55 + i, `v-kd-${i}`);
+    for (let i = 0; i < 2; i++) await ping('kd-capital', 'ON_GRID', 5, `v-kd-on-${i}`);
+    // Old reports: 11 hours still stands, 13 hours is "no recent reports"
+    await ping('en-capital', 'ON_GRID', 11 * 60, 'v-en');
+    await ping('os-capital', 'OFF_GRID', 13 * 60, 'v-os');
+    const rows = (await db.query("SELECT zone_id, current_state, recent_confirmations FROM v_live_neighborhood_power WHERE zone_id IN ('kn-capital','kd-capital','en-capital','os-capital')")).rows;
+    const st = Object.fromEntries(rows.map((r: any) => [r.zone_id, r.current_state]));
+    ok(st['kn-capital'] === 'OFF_GRID', `stray tap: ${st['kn-capital']}`);
+    ok(st['kd-capital'] === 'ON_GRID', `real change: ${st['kd-capital']}`);
+    ok(st['en-capital'] === 'ON_GRID', `11h: ${st['en-capital']}`);
+    ok(st['os-capital'] === 'UNKNOWN', `13h: ${st['os-capital']}`);
+  });
+
   await test('db: the same report sent twice is stored once', async () => {
     await post([{ mutationId: 'p1', type: 'PING_POWER', payload: { zoneId: 'ri-rumuola', stateCode: 'RI', gridState: 'OFF_GRID' }, createdAtIso: now }]);
     const n = await db.query("SELECT count(*)::int AS n FROM power_pings WHERE zone_id = 'ri-rumuola'");
@@ -183,6 +240,8 @@ if (!TEST_DB) {
 
   await test('end to end: the app reads the server data into its own format', async () => {
     const { OfflineSyncEngine } = await import('../src/services/offlineSyncEngine');
+    store.clear();
+    ok(OfflineSyncEngine.getBankWeather().every((b) => b.isSample) && OfflineSyncEngine.getMarketRadar().every((m) => m.isSample), 'fresh install shows examples, flagged');
     const snap = await OfflineSyncEngine.pullLiveSnapshot('RI');
     ok(snap, 'snapshot received');
     const z = snap!.zones.find((x) => x.zoneId === 'ri-rumuola');
@@ -191,7 +250,11 @@ if (!TEST_DB) {
     const radar = fc!.marketRadar.find((m) => m.locationTitle === 'Conoil Gwarinpa');
     ok(radar && radar.priceNgn === 1060 && typeof radar.priceNgn === 'number' && radar.stateCode === 'FC', JSON.stringify(radar));
     const bank = fc!.bankWeather.find((b) => b.institutionId === 'zenith');
-    ok(bank && bank.appTransferSuccessPct === 50, JSON.stringify(bank));
+    ok(bank && bank.appTransferSuccessPct === 50 && !bank.isSample && bank.liveChannels?.join() === 'APP_TRANSFER', JSON.stringify(bank));
+    const quiet = fc!.bankWeather.find((b) => b.institutionId === 'opay');
+    ok(quiet && !quiet.isSample && quiet.liveChannels?.length === 0, 'unreported bank: no recent reports, not example figures');
+    ok(!fc!.marketRadar.some((m) => m.isSample && m.stateCode === 'FC'), 'example prices replaced by live feed');
+    ok(!fc!.zones.some((z) => z.stateCode === 'FC' && z.isSample), 'example areas replaced by live status');
   });
 
   await test('db: sync is rate-limited per device', async () => {

@@ -115,6 +115,11 @@ CREATE TABLE IF NOT EXISTS public.market_radar_reports (
 CREATE INDEX IF NOT EXISTS idx_market_radar_state_time ON public.market_radar_reports (state_code, created_at DESC);
 
 -- 5. LIVE VIEW: AREA POWER STATUS. Areas nobody has reported show UNKNOWN, never a guess.
+--    Status is a vote over the last 90 minutes where each report counts less as it ages
+--    (half its weight after ~14 minutes). So one stray or mistaken tap can't overrule several
+--    recent neighbours, but a real change (light just came back) wins within minutes.
+--    With no report in 90 minutes, the latest report from the last 12 hours stands;
+--    anything older shows UNKNOWN ("no recent reports").
 CREATE OR REPLACE VIEW public.v_live_neighborhood_power AS
 SELECT
     fz.id AS zone_id,
@@ -123,26 +128,33 @@ SELECT
     fz.disco_name,
     fz.tariff_band,
     fz.tariff_rate_ngn_kwh,
-    COALESCE(latest.grid_state, 'UNKNOWN') AS current_state,
-    COALESCE(latest.created_at, 'epoch'::timestamptz) AS last_updated_at,
-    COALESCE(stats.confirmations_last_90m, 0) AS recent_confirmations,
-    COALESCE(stats.avg_voltage, 0) AS estimated_voltage
+    COALESCE(vote.grid_state, latest.grid_state, 'UNKNOWN') AS current_state,
+    COALESCE(vote.last_at, latest.created_at, 'epoch'::timestamptz) AS last_updated_at,
+    COALESCE(vote.n, 0) AS recent_confirmations,
+    COALESCE(vote.avg_voltage, 0) AS estimated_voltage
 FROM public.feeder_zones fz
 LEFT JOIN LATERAL (
-    SELECT grid_state, created_at
+    SELECT
+        grid_state,
+        SUM(EXP(-EXTRACT(EPOCH FROM (NOW() - created_at)) / 1200.0)) AS weight,
+        COUNT(*) AS n,
+        MAX(created_at) AS last_at,
+        ROUND(AVG(voltage_estimate))::INT AS avg_voltage
     FROM public.power_pings pp
     WHERE pp.zone_id = fz.id
-    ORDER BY pp.created_at DESC
+      AND pp.created_at >= NOW() - INTERVAL '90 minutes'
+    GROUP BY grid_state
+    ORDER BY weight DESC, last_at DESC
     LIMIT 1
-) latest ON TRUE
+) vote ON TRUE
 LEFT JOIN LATERAL (
-    SELECT
-        COUNT(*) AS confirmations_last_90m,
-        ROUND(AVG(voltage_estimate))::INT AS avg_voltage
+    SELECT grid_state, created_at
     FROM public.power_pings pp2
     WHERE pp2.zone_id = fz.id
-      AND pp2.created_at >= NOW() - INTERVAL '90 minutes'
-) stats ON TRUE;
+      AND pp2.created_at >= NOW() - INTERVAL '12 hours'
+    ORDER BY pp2.created_at DESC
+    LIMIT 1
+) latest ON TRUE;
 
 -- 6. LIVE VIEW: BANK & POS NETWORK WEATHER (last 60 minutes, national)
 CREATE OR REPLACE VIEW public.v_live_bank_weather AS

@@ -20,6 +20,9 @@ import {
 } from '../data/nigeriaStates';
 
 // Keys keep the original "howfar_" prefix on purpose: renaming them would wipe saved data on update.
+const OUTBOX_MAX = 500;
+const OUTBOX_BATCH = 200;
+
 const STORAGE_KEYS = {
   ZONES: 'howfar_v2_zones',
   GENERATOR: 'howfar_v1_generator',
@@ -37,6 +40,7 @@ const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:400
 const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   {
     zoneId: 'fc-gwarinpa-01',
+    isSample: true,
     stateCode: 'FC',
     neighborhood: 'Gwarinpa (3rd Ave / 6th Ave Feeder)',
     discoName: 'AEDC',
@@ -49,6 +53,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'fc-wuse2-01',
+    isSample: true,
     stateCode: 'FC',
     neighborhood: 'Wuse II / Aminu Kano Crescent',
     discoName: 'AEDC',
@@ -61,6 +66,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'fc-lugbe-01',
+    isSample: true,
     stateCode: 'FC',
     neighborhood: 'Lugbe FHA / Airport Road Feeder',
     discoName: 'AEDC',
@@ -73,6 +79,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'fc-kubwa-01',
+    isSample: true,
     stateCode: 'FC',
     neighborhood: 'Kubwa Phase 4 / Arab Road',
     discoName: 'AEDC',
@@ -85,6 +92,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'la-ikeja-01',
+    isSample: true,
     stateCode: 'LA',
     neighborhood: 'Ikeja Allen / Opebi Feeder',
     discoName: 'IKEDC',
@@ -97,6 +105,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'la-surulere-01',
+    isSample: true,
     stateCode: 'LA',
     neighborhood: 'Surulere Bode Thomas / Adeniran Ogunsanya',
     discoName: 'EKEDC',
@@ -109,6 +118,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'la-lekki1-01',
+    isSample: true,
     stateCode: 'LA',
     neighborhood: 'Lekki Phase 1 / Admiralty Way',
     discoName: 'EKEDC',
@@ -121,6 +131,7 @@ const SAMPLE_FEEDER_ZONES: FeederZoneStatus[] = [
   },
   {
     zoneId: 'la-yaba-01',
+    isSample: true,
     stateCode: 'LA',
     neighborhood: 'Yaba Akoka / Herbert Macaulay',
     discoName: 'EKEDC',
@@ -153,6 +164,7 @@ const CAPITAL_AREAS: FeederZoneStatus[] = NIGERIAN_STATES.filter(
 }));
 
 export const INITIAL_FEEDER_ZONES: FeederZoneStatus[] = [...SAMPLE_FEEDER_ZONES, ...CAPITAL_AREAS];
+const SAMPLE_ZONE_IDS = new Set(SAMPLE_FEEDER_ZONES.map((z) => z.zoneId));
 
 export const INITIAL_GENERATOR_STATE: GeneratorState = {
   isRunning: false,
@@ -202,6 +214,7 @@ export const INITIAL_CHORES: PowerTriggeredChore[] = [
 export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   {
     institutionId: 'opay',
+    isSample: true,
     institutionName: 'OPay',
     institutionType: 'FINTECH',
     appTransferSuccessPct: 97,
@@ -214,6 +227,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'moniepoint',
+    isSample: true,
     institutionName: 'Moniepoint',
     institutionType: 'FINTECH',
     appTransferSuccessPct: 96,
@@ -226,6 +240,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'palmpay',
+    isSample: true,
     institutionName: 'PalmPay',
     institutionType: 'FINTECH',
     appTransferSuccessPct: 94,
@@ -238,6 +253,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'gtbank',
+    isSample: true,
     institutionName: 'GTBank (GTWorld)',
     institutionType: 'COMMERCIAL_BANK',
     appTransferSuccessPct: 64,
@@ -250,6 +266,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'zenith',
+    isSample: true,
     institutionName: 'Zenith Bank',
     institutionType: 'COMMERCIAL_BANK',
     appTransferSuccessPct: 48,
@@ -262,6 +279,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'access',
+    isSample: true,
     institutionName: 'Access Bank',
     institutionType: 'COMMERCIAL_BANK',
     appTransferSuccessPct: 82,
@@ -274,6 +292,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'firstbank',
+    isSample: true,
     institutionName: 'FirstBank',
     institutionType: 'COMMERCIAL_BANK',
     appTransferSuccessPct: 68,
@@ -286,6 +305,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
   },
   {
     institutionId: 'uba',
+    isSample: true,
     institutionName: 'UBA',
     institutionType: 'COMMERCIAL_BANK',
     appTransferSuccessPct: 88,
@@ -301,6 +321,7 @@ export const INITIAL_BANK_WEATHER: BankWeatherItem[] = [
 export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   {
     id: 'mkt-abj-1',
+    isSample: true,
     stateCode: 'FC',
     category: 'PMS_FUEL',
     locationTitle: 'NNPC Mega Station, Wuse Zone 1',
@@ -313,6 +334,7 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   },
   {
     id: 'mkt-abj-2',
+    isSample: true,
     stateCode: 'FC',
     category: 'PMS_FUEL',
     locationTitle: 'TotalEnergies, Ahmadu Bello Way (Garki)',
@@ -325,6 +347,7 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   },
   {
     id: 'mkt-abj-3',
+    isSample: true,
     stateCode: 'FC',
     category: 'ROUTE_FARE',
     locationTitle: 'Lugbe Berger -> Area 1 / Central Area (Along)',
@@ -337,6 +360,7 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   },
   {
     id: 'mkt-abj-4',
+    isSample: true,
     stateCode: 'FC',
     category: 'COOKING_GAS',
     locationTitle: 'Gwarinpa 3rd Ave Gas Plant',
@@ -349,6 +373,7 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   },
   {
     id: 'mkt-lag-1',
+    isSample: true,
     stateCode: 'LA',
     category: 'PMS_FUEL',
     locationTitle: 'Mobil Allen Roundabout, Ikeja',
@@ -361,6 +386,7 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
   },
   {
     id: 'mkt-lag-2',
+    isSample: true,
     stateCode: 'LA',
     category: 'ROUTE_FARE',
     locationTitle: 'Berger -> Victoria Island / Obalende (Danfo)',
@@ -372,6 +398,8 @@ export const INITIAL_MARKET_RADAR: MarketRadarItem[] = [
     reportedAtIso: new Date(Date.now() - 22 * 60000).toISOString()
   }
 ];
+const SAMPLE_RADAR_IDS = new Set(INITIAL_MARKET_RADAR.map((m) => m.id));
+
 
 function safeRead<T>(key: string, fallback: T): T {
   try {
@@ -440,7 +468,9 @@ export class OfflineSyncEngine {
   }
 
   static getZones(): FeederZoneStatus[] {
-    return safeRead<FeederZoneStatus[]>(STORAGE_KEYS.ZONES, INITIAL_FEEDER_ZONES);
+    return safeRead<FeederZoneStatus[]>(STORAGE_KEYS.ZONES, INITIAL_FEEDER_ZONES).map((z) =>
+      z.isSample === undefined && SAMPLE_ZONE_IDS.has(z.zoneId) ? { ...z, isSample: true } : z
+    );
   }
 
   static saveZones(zones: FeederZoneStatus[]): void {
@@ -464,7 +494,9 @@ export class OfflineSyncEngine {
   }
 
   static getBankWeather(): BankWeatherItem[] {
-    return safeRead<BankWeatherItem[]>(STORAGE_KEYS.BANK_WEATHER, INITIAL_BANK_WEATHER);
+    return safeRead<BankWeatherItem[]>(STORAGE_KEYS.BANK_WEATHER, INITIAL_BANK_WEATHER).map((b) =>
+      b.isSample === undefined && !b.liveChannels ? { ...b, isSample: true } : b
+    );
   }
 
   static saveBankWeather(items: BankWeatherItem[]): void {
@@ -472,7 +504,9 @@ export class OfflineSyncEngine {
   }
 
   static getMarketRadar(): MarketRadarItem[] {
-    return safeRead<MarketRadarItem[]>(STORAGE_KEYS.MARKET_RADAR, INITIAL_MARKET_RADAR);
+    return safeRead<MarketRadarItem[]>(STORAGE_KEYS.MARKET_RADAR, INITIAL_MARKET_RADAR).map((m) =>
+      m.isSample === undefined && SAMPLE_RADAR_IDS.has(m.id) ? { ...m, isSample: true } : m
+    );
   }
 
   static saveMarketRadar(items: MarketRadarItem[]): void {
@@ -483,8 +517,9 @@ export class OfflineSyncEngine {
     return safeRead<OutboxMutation[]>(STORAGE_KEYS.OUTBOX, []);
   }
 
+  /** At most 500 reports wait offline; the oldest are dropped first (they are stale by then). */
   static saveOutbox(queue: OutboxMutation[]): void {
-    safeWrite(STORAGE_KEYS.OUTBOX, queue);
+    safeWrite(STORAGE_KEYS.OUTBOX, queue.slice(-OUTBOX_MAX));
   }
 
   /**
@@ -504,7 +539,9 @@ export class OfflineSyncEngine {
         ...z,
         currentState: newState,
         lastUpdatedAt: nowIso,
-        recentConfirmations: z.recentConfirmations + 1,
+        // An example area becomes real with your report: only real reports are counted
+        recentConfirmations: z.isSample ? 1 : z.recentConfirmations + 1,
+        isSample: false,
         estimatedVoltage:
           newState === 'ON_GRID' ? 226 : newState === 'LOW_VOLTAGE' ? 162 : 0
       };
@@ -650,7 +687,8 @@ export class OfflineSyncEngine {
       const response = await fetch(`${API_BASE_URL}/api/v1/sync-outbox`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mutations: outbox })
+        // The server takes up to 200 reports per request; the rest go on the next sync
+        body: JSON.stringify({ mutations: outbox.slice(0, OUTBOX_BATCH) })
       });
 
       if (!response.ok) {
@@ -708,11 +746,16 @@ export class OfflineSyncEngine {
         this.saveZones(zones);
       }
 
-      // Bank weather: the view returns one row per institution+channel; fold into one card each
+      // Bank weather: the view returns one row per institution+channel (last 60 minutes).
+      // Live data replaces the example figures. A bank with no reports in the last hour keeps
+      // its card but shows "no recent reports" instead of old numbers.
       let bankWeather = this.getBankWeather();
-      if (Array.isArray(data.bankWeather) && data.bankWeather.length > 0) {
+      if (Array.isArray(data.bankWeather)) {
         const byInst = new Map<string, BankWeatherItem>(
-          bankWeather.map((b) => [b.institutionId, { ...b }])
+          bankWeather.map((b) => [
+            b.institutionId,
+            { ...b, isSample: false, liveChannels: [], reportsLastHour: 0, statusAdvisory: 'SMOOTH' as const }
+          ])
         );
         const latencyAcc = new Map<string, { sum: number; n: number }>();
         for (const r of data.bankWeather) {
@@ -720,29 +763,34 @@ export class OfflineSyncEngine {
             institutionId: r.institution_id,
             institutionName: r.institution_name,
             institutionType: r.institution_type,
-            appTransferSuccessPct: 90,
-            posCardSuccessPct: 90,
-            ussdSuccessPct: 90,
-            avgLatencySec: 10,
+            appTransferSuccessPct: 0,
+            posCardSuccessPct: 0,
+            ussdSuccessPct: 0,
+            avgLatencySec: 0,
             reportsLastHour: 0,
             statusAdvisory: 'SMOOTH',
-            lastUpdatedIso: r.last_reported_at
+            lastUpdatedIso: r.last_reported_at,
+            isSample: false,
+            liveChannels: []
           };
-          if (!latencyAcc.has(r.institution_id)) {
-            base.reportsLastHour = 0;
-            latencyAcc.set(r.institution_id, { sum: 0, n: 0 });
-          }
+          if (!latencyAcc.has(r.institution_id)) latencyAcc.set(r.institution_id, { sum: 0, n: 0 });
           const pct = Number(r.success_rate_pct);
           if (r.channel === 'APP_TRANSFER') base.appTransferSuccessPct = pct;
           if (r.channel === 'POS_CARD') base.posCardSuccessPct = pct;
           if (r.channel === 'USSD') base.ussdSuccessPct = pct;
+          base.liveChannels = [...new Set([...(base.liveChannels || []), r.channel as BankChannel])];
           base.reportsLastHour += Number(r.total_reports_60m);
           const acc = latencyAcc.get(r.institution_id)!;
           acc.sum += Number(r.avg_latency_sec) * Number(r.total_reports_60m);
           acc.n += Number(r.total_reports_60m);
           base.avgLatencySec = Math.round(acc.sum / Math.max(1, acc.n));
           if (r.last_reported_at > base.lastUpdatedIso) base.lastUpdatedIso = r.last_reported_at;
-          const minMain = Math.min(base.appTransferSuccessPct, base.posCardSuccessPct);
+          // Status from the channels people actually reported (app and POS matter most)
+          const main = (['APP_TRANSFER', 'POS_CARD'] as BankChannel[]).filter((c) => base.liveChannels!.includes(c));
+          const pcts = (main.length ? main : base.liveChannels!).map((c) =>
+            c === 'APP_TRANSFER' ? base.appTransferSuccessPct : c === 'POS_CARD' ? base.posCardSuccessPct : base.ussdSuccessPct
+          );
+          const minMain = Math.min(...pcts);
           base.statusAdvisory =
             minMain >= 80 ? 'SMOOTH' : minMain >= 60 ? 'SLIGHT_DELAY' : 'HIGH_FAILURE_HOLD_ON';
           byInst.set(r.institution_id, base);
@@ -753,7 +801,7 @@ export class OfflineSyncEngine {
 
       // Market radar: server feed for this state, other states stay cached
       let marketRadar = this.getMarketRadar();
-      if (Array.isArray(data.marketRadar) && data.marketRadar.length > 0) {
+      if (Array.isArray(data.marketRadar)) {
         const serverItems: MarketRadarItem[] = data.marketRadar.map((r: any) => ({
           id: r.id,
           stateCode: r.state_code,

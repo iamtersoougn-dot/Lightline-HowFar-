@@ -68,6 +68,16 @@ Or, with the phone plugged in by USB and USB debugging on, press the green ▶ R
 
 Whenever you change code: `npm run android:sync`, then build again.
 
+## 4b. Live link for the judges (15 min)
+
+Judges need a link that works until 6 May 2027. The web version is free on Vercel, installs like an app, and opens even with no network.
+
+1. Go to **vercel.com** → **Continue with GitHub** → **Add New → Project** → import `lightline-howfar-`. Vercel detects the settings from `vercel.json`.
+2. Under **Environment Variables** add `VITE_API_BASE_URL` = your Render URL (e.g. `https://lightline-api.onrender.com`). Click **Deploy**.
+3. **The link to give judges** is your Vercel address with `#demo` at the end, e.g. `https://lightline-howfar.vercel.app/#demo`. It opens straight into the demo week. No account or password is needed; write "No login needed: the link opens the demo week. Tap the times at the top." where the form asks for test credentials.
+4. **Keep costs capped:** `GUIDE_DAILY_LIMIT` (300 a day by default, set in Render) stops paid AI calls for the day; chat then answers on the phone. Also set a budget alert in Google AI Studio / Google Cloud billing for the Gemini key.
+5. **Keep the server awake (optional):** in GitHub → repo **Settings → Secrets and variables → Actions → Variables**, add `LIGHTLINE_API_URL` = your Render URL. A free scheduled check then pings it every 10 minutes. GitHub pauses this after 60 days with no commits, so push any small change once a month during judging, or use a free monitor such as UptimeRobot (Continue with Google) on `/health` instead.
+
 ## 5. Phone settings before recording (5 min)
 
 - Allow notifications when Lightline asks (first reminder) or in Android **Settings → Apps → Lightline → Notifications**.

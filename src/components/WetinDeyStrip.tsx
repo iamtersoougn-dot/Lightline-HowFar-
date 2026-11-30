@@ -41,7 +41,7 @@ export default function WetinDeyStrip(props: WetinDeyStripProps) {
   const { zone, bankWeather, marketRadar, stateCode } = props;
 
   const light = useMemo(() => {
-    const s = zone?.currentState;
+    const s = zone?.isSample ? 'UNKNOWN' : zone?.currentState;
     if (s === 'ON_GRID') return { value: 'Light dey', tone: 'good' as Tone };
     if (s === 'LOW_VOLTAGE') return { value: 'Low current', tone: 'warn' as Tone };
     if (s === 'OFF_GRID') return { value: 'No light', tone: 'bad' as Tone };
@@ -49,8 +49,10 @@ export default function WetinDeyStrip(props: WetinDeyStripProps) {
   }, [zone]);
 
   const bank = useMemo(() => {
-    const bad = bankWeather.filter((b) => b.statusAdvisory === 'HIGH_FAILURE_HOLD_ON');
-    const slow = bankWeather.filter((b) => b.statusAdvisory === 'SLIGHT_DELAY');
+    const live = bankWeather.filter((b) => !b.isSample && (b.liveChannels?.length ?? 0) > 0);
+    if (!live.length) return { value: 'No reports', sub: 'In the last hour', tone: 'muted' as Tone };
+    const bad = live.filter((b) => b.statusAdvisory === 'HIGH_FAILURE_HOLD_ON');
+    const slow = live.filter((b) => b.statusAdvisory === 'SLIGHT_DELAY');
     if (bad.length) {
       return {
         value: `${shortBank(bad[0].institutionName)} failing`,
@@ -65,12 +67,12 @@ export default function WetinDeyStrip(props: WetinDeyStripProps) {
         tone: 'warn' as Tone
       };
     }
-    return { value: 'All smooth', sub: `${bankWeather.length} banks`, tone: 'good' as Tone };
+    return { value: 'All smooth', sub: `${live.length} banks reported`, tone: 'good' as Tone };
   }, [bankWeather]);
 
   const fuel = useMemo(() => {
     const prices = marketRadar
-      .filter((m) => m.stateCode === stateCode && m.category === 'PMS_FUEL')
+      .filter((m) => !m.isSample && m.stateCode === stateCode && m.category === 'PMS_FUEL')
       .sort((a, b) => a.priceNgn - b.priceNgn);
     if (!prices.length) return { value: 'No price yet', sub: 'Post one', tone: 'muted' as Tone };
     return {

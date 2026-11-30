@@ -241,6 +241,11 @@ await test('insight: bank down → use POS if POS works, else another bank', () 
   ok(b && /another account/.test(b.title), `other bank advice: ${b?.title}`);
   const none = runAgent(makeCtx({ ledger: [], bankWeather: failing(40) })).insights.find((i) => i.kind === 'BANK_DOWN');
   ok(!none, 'no "your bank" claim without your alerts');
+  // Live data: only channels people actually reported count
+  const live = (channels: string[]) => failing(90).map((b) => (b.institutionId === 'zenith' ? { ...b, liveChannels: channels as any } : { ...b, liveChannels: [] }));
+  ok(!runAgent(makeCtx({ ledger, bankWeather: live(['POS_CARD']) })).insights.some((i) => i.kind === 'BANK_DOWN'), 'no app-failing claim without app reports');
+  const posOnlyIfReported = runAgent(makeCtx({ ledger, bankWeather: live(['APP_TRANSFER']) })).insights.find((i) => i.kind === 'BANK_DOWN');
+  ok(posOnlyIfReported && !/POS card/.test(posOnlyIfReported.title), `no POS advice without POS reports: ${posOnlyIfReported?.title}`);
 });
 
 await test('explain: every demo suggestion has an English and Pidgin title and a why with real numbers', () => {

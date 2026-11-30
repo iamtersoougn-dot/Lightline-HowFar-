@@ -9,6 +9,8 @@ export type ZoneDisplayState = GridPowerState | 'UNKNOWN';
 
 export interface FeederZoneStatus {
   zoneId: string;
+  /** Example data shipped with the app, not a real report. Cleared by real reports or a live sync. */
+  isSample?: boolean;
   stateCode: StateCode;
   neighborhood: string;
   discoName: string;
@@ -50,6 +52,10 @@ export type TransferOutcome = 'INSTANT' | 'DELAYED' | 'FAILED_REVERSED' | 'HANGI
 
 export interface BankWeatherItem {
   institutionId: string;
+  /** Example figures shipped with the app, not real reports. */
+  isSample?: boolean;
+  /** Channels with real reports in the last hour (from the server). Others are unknown. */
+  liveChannels?: BankChannel[];
   institutionName: string;
   institutionType: 'FINTECH' | 'COMMERCIAL_BANK';
   appTransferSuccessPct: number;
@@ -63,6 +69,8 @@ export interface BankWeatherItem {
 
 export interface MarketRadarItem {
   id: string;
+  /** Example price shipped with the app, not a real report. */
+  isSample?: boolean;
   stateCode: StateCode;
   category: 'PMS_FUEL' | 'DIESEL' | 'COOKING_GAS' | 'ROUTE_FARE';
   locationTitle: string;

@@ -5,7 +5,9 @@
  * (no bank alert text, no account digits, money totals only if the user allowed it).
  * The LLM (Gemini by default, or Claude) may only rephrase from those facts. Safeguards:
  *  - the API key lives here on the server, never in the app
- *  - strict input limits and a per-device rate limit
+ *  - strict input limits, a per-device (IP) rate limit, and a daily cap on paid AI calls
+ *    (GUIDE_DAILY_LIMIT, default 300) so running costs stay fixed, e.g. during judging
+ *  - identical questions with identical facts within 10 minutes reuse the earlier answer
  *  - any number in the reply that is not in the facts → the draft is returned instead
  *  - no key, timeout or error → 503, and the phone keeps its own answer
  */
@@ -20,6 +22,8 @@ export interface AgentChatOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   rateLimit?: { max: number; windowMs: number };
+  /** Paid AI calls allowed per day (UTC) across all users. Cached answers don't count. */
+  dailyLimit?: number;
 }
 
 type Facts = Record<string, string | number | boolean | null>;
@@ -38,7 +42,8 @@ export function chatOptionsFromEnv(env: Record<string, string | undefined>): Age
   return {
     provider,
     apiKey: provider === 'gemini' ? env.GEMINI_API_KEY : env.ANTHROPIC_API_KEY,
-    model: env.GUIDE_MODEL || DEFAULT_MODELS[provider]
+    model: env.GUIDE_MODEL || DEFAULT_MODELS[provider],
+    dailyLimit: Number(env.GUIDE_DAILY_LIMIT) > 0 ? Number(env.GUIDE_DAILY_LIMIT) : 300
   };
 }
 
@@ -142,13 +147,16 @@ export function systemPrompt(lang: 'en' | 'pcm'): string {
 export function createAgentChatHandler(opts: AgentChatOptions) {
   const limit = opts.rateLimit || { max: 20, windowMs: 10 * 60_000 };
   const hits = new Map<string, number[]>();
+  const cache = new Map<string, { at: number; body: { text: string; grounded: boolean } }>();
+  const spend = { day: '', calls: 0 };
 
   return async (req: Request, res: Response) => {
     if (!opts.apiKey) {
       return res.status(503).json({ error: 'AI chat is not configured on this server' });
     }
 
-    const who = String(req.headers['x-device-id'] || req.ip || 'anon').slice(0, 80);
+    // By network address only: a header the caller sets could be changed to dodge the limit
+    const who = String(req.ip || 'anon').slice(0, 80);
     const now = Date.now();
     const recent = (hits.get(who) || []).filter((t) => now - t < limit.windowMs);
     if (recent.length >= limit.max) {
@@ -162,6 +170,25 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
     if (!v.ok) return res.status(400).json({ error: v.error });
 
     const factsText = JSON.stringify(v.facts);
+    const cacheKey = `${v.lang}|${v.question.toLowerCase().replace(/\s+/g, ' ')}|${factsText}`;
+    const cached = cache.get(cacheKey);
+    if (cached && now - cached.at < 10 * 60_000) return res.json({ ...cached.body, cached: true });
+
+    const today = new Date(now).toISOString().slice(0, 10);
+    if (spend.day !== today) {
+      spend.day = today;
+      spend.calls = 0;
+    }
+    if (spend.calls >= (opts.dailyLimit ?? 300)) {
+      return res.status(503).json({ error: 'Daily AI limit reached; answers come from the phone until tomorrow' });
+    }
+    spend.calls++;
+
+    const remember = (body: { text: string; grounded: boolean }) => {
+      if (cache.size > 500) cache.clear();
+      cache.set(cacheKey, { at: now, body });
+      return res.json(body);
+    };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 10_000);
     try {
@@ -172,9 +199,9 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
 
       // Safeguard: a reply with an unknown number falls back to the phone's own answer
       if (!numbersAreGrounded(text, `${factsText} ${v.draft} ${v.question}`)) {
-        return res.json({ text: v.draft, grounded: false });
+        return remember({ text: v.draft, grounded: false });
       }
-      return res.json({ text: text.slice(0, 900), grounded: true });
+      return remember({ text: text.slice(0, 900), grounded: true });
     } catch {
       return res.status(504).json({ error: 'AI service timed out' });
     } finally {

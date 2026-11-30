@@ -154,17 +154,21 @@ export function buildInsights(ctx: AgentContext, p: LearnedPatterns): Insight[] 
   const myBank = b.primaryInstitutionId
     ? ctx.bankWeather.find((w) => w.institutionId === b.primaryInstitutionId)
     : undefined;
-  if (myBank && (myBank.statusAdvisory === 'HIGH_FAILURE_HOLD_ON' || myBank.appTransferSuccessPct < 60)) {
+  // Only channels with real reports count (live data lists them; demo data has them all)
+  const known = (w: { liveChannels?: string[] }, c: string) => !w.liveChannels || w.liveChannels.includes(c);
+  if (myBank && known(myBank, 'APP_TRANSFER') && (myBank.statusAdvisory === 'HIGH_FAILURE_HOLD_ON' || myBank.appTransferSuccessPct < 60)) {
     const name = shortBankName(myBank.institutionName);
     const channels = [
-      { en: 'POS card', pcm: 'POS card', pct: myBank.posCardSuccessPct },
-      { en: 'USSD', pcm: 'USSD', pct: myBank.ussdSuccessPct }
-    ].sort((x, y) => y.pct - x.pct);
-    const alt = channels[0].pct >= 75 ? channels[0] : null;
+      { en: 'POS card', pcm: 'POS card', pct: myBank.posCardSuccessPct, c: 'POS_CARD' },
+      { en: 'USSD', pcm: 'USSD', pct: myBank.ussdSuccessPct, c: 'USSD' }
+    ]
+      .filter((x) => known(myBank, x.c))
+      .sort((x, y) => y.pct - x.pct);
+    const alt = channels[0] && channels[0].pct >= 75 ? channels[0] : null;
     const otherBank = alt
       ? null
       : ctx.bankWeather
-          .filter((w) => w.institutionId !== myBank.institutionId && w.statusAdvisory === 'SMOOTH')
+          .filter((w) => w.institutionId !== myBank.institutionId && w.statusAdvisory === 'SMOOTH' && known(w, 'APP_TRANSFER'))
           .sort((x, y) => y.appTransferSuccessPct - x.appTransferSuccessPct)[0];
     const adviceEn = alt
       ? ` Use ${alt.en} instead, it's working (${alt.pct}%).`

@@ -22,7 +22,7 @@
 | Your Guide settings (reminder frequency, quiet hours, budget, language) | How the Guide behaves | **No.** |
 | Generator details (tank size, burn rate, fuel price), chores | Fuel calculations and power-triggered chores | **No.** |
 
-All of this is stored in the app's private storage on your device. Uninstalling the app or using "Forget everything" (Guide) and "Delete all alerts" (Money) removes it.
+All of this is stored in the app's private storage on your device. Android's automatic cloud backup is switched off for Lightline, so it is not copied to your Google Drive backup either. Uninstalling the app or using "Forget everything" (Guide) and "Delete all alerts" (Money) removes it.
 
 ## 2. What is sent to our server, and why
 

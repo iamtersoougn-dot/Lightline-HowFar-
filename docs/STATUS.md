@@ -1,6 +1,6 @@
 # Lightline status and launch checklist
 
-_Last updated: 10 Nov 2026 (evening)_
+_Last updated: 30 Nov 2026 (after audit: see `docs/AUDIT.md`)_
 
 ## Where it stands
 
@@ -11,7 +11,8 @@ _Last updated: 10 Nov 2026 (evening)_
 | Bank alert parser (11 banks/fintechs) | ✅ 12 formats tested |
 | **Daily Guide agent** (learn, predict, brief, nudges, chat, explanations) | ✅ Built, 41 tests |
 | Online chat endpoint (Gemini by default, Claude optional; grounded) | ✅ Built; ⬜ needs `GEMINI_API_KEY` on Render; check with `npm run check:ai` |
-| Demo week for the video | ✅ Built (Settings → Daily Guide → Demo week) |
+| Demo week for the video | ✅ Built (Settings → Daily Guide → Demo week, or any link ending in `#demo`) |
+| Web version for judges (installable, works offline) | ✅ Built; ⬜ deploy on Vercel (`docs/DEPLOY.md` step 4b) |
 | Privacy policy | 🟨 Draft in `docs/PRIVACY.md`; needs company details and legal review |
 | Android APK | 🟨 Android project in `android/`; build in Android Studio (`docs/DEPLOY.md` step 4) |
 | GitHub repo | ✅ `iamtersoougn-dot/lightline-howfar-` (public) |
@@ -31,6 +32,8 @@ _Last updated: 10 Nov 2026 (evening)_
 - [ ] Pitch deck: problem (the daily calculations from the "Nigerian day" list), agent loop diagram, demo stills, safeguards, test results, roadmap
 - [ ] Short field test: 5–10 real users in 2–3 states for one week, so the deck can show real (not only demo) predictions
 - [ ] Confirm entry rules: one agent per category? (TripWatch is in Best Societal AI Agent)
+- [ ] Portal opens 4 Dec 2026, deadline 4 Jan 2027: submit the Vercel `#demo` link (no login needed); keep it and the Render server running until 6 May 2027
+- [x] Running costs capped: `GUIDE_DAILY_LIMIT` on AI calls, repeat answers reused
 
 ## Before a public launch (Play Store)
 
@@ -42,9 +45,11 @@ _Last updated: 10 Nov 2026 (evening)_
 - [ ] Gemini: turn on billing for the key before real users, so prompts fall under Google's paid-service terms (free-tier prompts may be used by Google to improve its products)
 - [ ] Render paid plan (about $7/month) when real users arrive, so the first request isn't slow after the server sleeps
 - [x] Rate-limit `/api/v1/sync-outbox` per device (60 syncs / 10 min) and validate every report
-- [ ] Abuse checks on crowd reports (one user flipping an area's status)
+- [x] One stray report can't flip an area's status (recency-weighted vote; reports older than 12 h expire)
+- [ ] Per-device limits on reports from the same phone (needs an anonymous device ID)
 - [ ] Android 13+ notification permission prompt flow tested; exact-alarm behaviour on Tecno/Infinix (aggressive battery savers can delay notifications; add a "keep Lightline unrestricted" tip)
-- [ ] Replace sample seed data (bank scores, prices, tariffs) or label it clearly; check current DisCo tariffs and per-state DisCo mapping
+- [x] Example data labelled "Example" and kept out of the Daily Guide; live data replaces it
+- [ ] Check current DisCo tariffs and per-state DisCo mapping
 - [ ] Notification icon (`res/drawable/ic_stat_*`) and app icon
 
 **Should do**

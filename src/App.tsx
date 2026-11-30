@@ -157,11 +157,21 @@ export default function App() {
     [zones, stateCode]
   );
 
-  const activeZone = useMemo(
-    () =>
-      stateZones.find((z) => z.zoneId === selectedZoneId) || stateZones[0],
-    [stateZones, selectedZoneId]
-  );
+  const activeZone = useMemo(() => {
+    const z = stateZones.find((x) => x.zoneId === selectedZoneId) || stateZones[0];
+    // Example areas shipped with the app have no real reports: show them as such everywhere
+    // (status card, chore alerts, Today tiles). Demo mode is where the app shows full data.
+    if (z?.isSample) {
+      return { ...z, currentState: 'UNKNOWN' as const, recentConfirmations: 0, estimatedVoltage: 0, lastUpdatedAt: new Date(0).toISOString() };
+    }
+    // A report older than 12 hours says nothing about the light now
+    if (z && !z.isSample && z.currentState !== 'UNKNOWN' && staleReport(z.lastUpdatedAt)) {
+      return { ...z, currentState: 'UNKNOWN' as const, recentConfirmations: 0 };
+    }
+    return z;
+    // nowTick: re-check staleness as time passes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateZones, selectedZoneId, Math.floor(nowTick / 600_000)]);
 
   // Live Generator Fuel Calculations
   const liveGenMetrics = useMemo(() => {
@@ -222,7 +232,9 @@ export default function App() {
         (c) =>
           !c.completed &&
           c.triggerCondition === 'ON_GRID_RESTORED' &&
-          activeZone?.currentState === 'ON_GRID'
+          activeZone?.currentState === 'ON_GRID' &&
+          // Example areas say nothing about the user's real light
+          !activeZone.isSample
       ),
     [chores, activeZone]
   );
@@ -708,6 +720,7 @@ export default function App() {
                   </button>
                 </div>
 
+                {(import.meta.env.DEV || guide.settings.demoMode) && (
                 <button
                   onClick={simulateChargerPlugIn}
                   className="self-start sm:self-end inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-800 text-emerald-300 border border-slate-700"
@@ -715,6 +728,7 @@ export default function App() {
                   <BatteryCharging className="w-3.5 h-3.5" />
                   Test Charger Sensor ({batteryPercentage}%)
                 </button>
+                )}
               </div>
 
               {showAddArea && (
@@ -808,14 +822,21 @@ export default function App() {
                           : activeZone.currentState === 'LOW_VOLTAGE'
                           ? 'LOW VOLTAGE (Half-Current)'
                           : activeZone.currentState === 'UNKNOWN'
-                          ? 'No reports yet'
+                          ? new Date(activeZone.lastUpdatedAt).getTime() > 0
+                            ? 'No recent reports'
+                            : 'No reports yet'
                           : 'NO LIGHT (Off-Grid)'}
                       </h2>
                       <p className="text-xs text-slate-300 mt-1">
                         {activeZone.currentState === 'UNKNOWN'
-                          ? `Be the first in ${activeZone.neighborhood} to report. Tap a button below.`
-                          : `${activeZone.recentConfirmations} neighbor confirmations • Est. ${activeZone.estimatedVoltage}V`}
+                          ? new Date(activeZone.lastUpdatedAt).getTime() > 0
+                            ? 'Nobody has reported in the last 12 hours. Tap below to update your neighbours.'
+                            : `Be the first in ${activeZone.neighborhood} to report. Tap a button below.`
+                          : activeZone.isSample
+                          ? 'Example only. Your report and your neighbours\' replace it.'
+                          : `${activeZone.recentConfirmations} neighbour report${activeZone.recentConfirmations === 1 ? '' : 's'} in the last 90 min • Est. ${activeZone.estimatedVoltage}V`}
                       </p>
+                      {activeZone.isSample && <SampleChip />}
                     </div>
 
                     <div className="text-right">
@@ -981,22 +1002,37 @@ export default function App() {
                     Check before you do transfer at market, filling station, or POS.
                   </p>
                 </div>
-                <span className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 font-semibold">
-                  Rolling 60m Live
-                </span>
+                {bankWeather.some((b) => b.isSample) ? (
+                  <span className="text-[11px] px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-200 border border-violet-500/30 font-semibold shrink-0">
+                    Example figures
+                  </span>
+                ) : (
+                  <span className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-emerald-300 font-semibold shrink-0">
+                    Last 60 min
+                  </span>
+                )}
               </div>
 
+              {bankWeather.some((b) => b.isSample) && (
+                <p className="mb-3 text-[11px] text-violet-200/90 bg-violet-950/40 border border-violet-500/30 rounded-lg px-3 py-2">
+                  These are example figures to show how it works. Real reports from people near you
+                  replace them when you are online.
+                </p>
+              )}
               <div className="space-y-3">
                 {bankWeather.map((bank) => {
-                  const badgeStyle =
-                    bank.statusAdvisory === 'SMOOTH'
+                  const noRecent = !bank.isSample && (bank.liveChannels?.length ?? 0) === 0;
+                  const badgeStyle = !bank.isSample && (bank.liveChannels?.length ?? 0) === 0
+                    ? 'bg-slate-800 text-slate-400 border-slate-700'
+                    : bank.statusAdvisory === 'SMOOTH'
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                       : bank.statusAdvisory === 'SLIGHT_DELAY'
                       ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                       : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
 
-                  const badgeLabel =
-                    bank.statusAdvisory === 'SMOOTH'
+                  const badgeLabel = noRecent
+                    ? 'No recent reports'
+                    : bank.statusAdvisory === 'SMOOTH'
                       ? 'Going Sharp-Sharp'
                       : bank.statusAdvisory === 'SLIGHT_DELAY'
                       ? 'Slight Delay'
@@ -1016,10 +1052,12 @@ export default function App() {
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
                               {bank.institutionType === 'FINTECH' ? 'Fintech' : 'Bank'}
                             </span>
+                            {bank.isSample && <SampleChip />}
                           </div>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            Avg alert time: ~{bank.avgLatencySec}s •{' '}
-                            {bank.reportsLastHour} reports in last hr
+                            {noRecent
+                              ? 'Nobody has reported this bank in the last hour.'
+                              : `Avg alert time: ~${bank.avgLatencySec}s • ${bank.reportsLastHour} reports in last hr`}
                           </p>
                         </div>
 
@@ -1030,46 +1068,27 @@ export default function App() {
                         </span>
                       </div>
 
-                      {/* Channel Metrics */}
+                      {/* Channel Metrics: only channels with reports show a figure */}
                       <div className="grid grid-cols-3 gap-2 text-center bg-slate-900/70 rounded-lg p-2">
-                        <div>
-                          <span className="text-[10px] text-slate-400 block">
-                            App Transfer
-                          </span>
-                          <span
-                            className={`text-xs font-bold ${
-                              bank.appTransferSuccessPct >= 80
-                                ? 'text-emerald-400'
-                                : bank.appTransferSuccessPct >= 60
-                                ? 'text-amber-400'
-                                : 'text-rose-400'
-                            }`}
-                          >
-                            {bank.appTransferSuccessPct}%
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-400 block">
-                            POS Card
-                          </span>
-                          <span
-                            className={`text-xs font-bold ${
-                              bank.posCardSuccessPct >= 80
-                                ? 'text-emerald-400'
-                                : bank.posCardSuccessPct >= 60
-                                ? 'text-amber-400'
-                                : 'text-rose-400'
-                            }`}
-                          >
-                            {bank.posCardSuccessPct}%
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-400 block">USSD</span>
-                          <span className="text-xs font-bold text-slate-300">
-                            {bank.ussdSuccessPct}%
-                          </span>
-                        </div>
+                        {([
+                          ['APP_TRANSFER', 'App Transfer', bank.appTransferSuccessPct],
+                          ['POS_CARD', 'POS Card', bank.posCardSuccessPct],
+                          ['USSD', 'USSD', bank.ussdSuccessPct]
+                        ] as const).map(([channel, label, pct]) => {
+                          const known = bank.isSample || (bank.liveChannels || []).includes(channel);
+                          return (
+                            <div key={channel}>
+                              <span className="text-[10px] text-slate-400 block">{label}</span>
+                              <span
+                                className={`text-xs font-bold tabular-nums ${
+                                  !known ? 'text-slate-500' : pct >= 80 ? 'text-emerald-400' : pct >= 60 ? 'text-amber-400' : 'text-rose-400'
+                                }`}
+                              >
+                                {known ? `${pct}%` : '—'}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
 
                       {/* 1-Tap Report Buttons */}
@@ -1355,6 +1374,7 @@ export default function App() {
                           <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-emerald-300">
                             {item.category.replace('_', ' ')}
                           </span>
+                          {item.isSample && <SampleChip />}
                           <span
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
                               item.queueSeverity === 'NO_QUEUE' ||
@@ -1488,4 +1508,19 @@ export default function App() {
       </nav>
     </div>
   );
+}
+
+/** Marks example data shipped with the app, so nobody mistakes it for real reports. */
+function SampleChip() {
+  return (
+    <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-200 border border-violet-500/30">
+      Example
+    </span>
+  );
+}
+
+/** True when a light report is more than 12 hours old. */
+function staleReport(iso: string): boolean {
+  const t = new Date(iso).getTime();
+  return t > 0 && Date.now() - t > 12 * 3_600_000;
 }
