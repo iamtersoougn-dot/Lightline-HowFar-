@@ -19,6 +19,8 @@ A personal agent that learns your light, generator, fuel, bank and spending patt
 - `src/components/tabs/`: one file per screen: `TodayTab`, `BankTab`, `ChoresTab`, `FuelFareTab` (Money is `src/components/MoneyTab.tsx`)
 - `src/components/AppHeader.tsx`, `BottomNav.tsx`: top bar and bottom tabs
 - `src/agent/`, `src/components/guide/`: the Daily Guide
+- `src/background/`: the Daily Guide in the background on Android (bundled by `npm run build:runner` into `public/runners/guide-runner.js`)
+- `src/services/liveMerge.ts`: reads the server's live data (shared by the app and the background)
 - `server/`: the backend
 
 ## Run locally
@@ -71,7 +73,7 @@ The Money tab reads pasted bank and fintech alerts (GTBank, Zenith, Access, UBA,
 
 - Code: `src/services/alertParser.ts` (parser), `src/services/moneyLedger.ts` (storage), `src/components/MoneyTab.tsx` (UI).
 - Alerts never enter the sync outbox. Balances are stripped and account numbers are cut to the last 2 digits.
-- Tests: `npm test` runs 12 sample alerts across 11 banks/fintechs, the state coverage checks, and 41 Daily Guide agent tests.
+- Tests: `npm test` runs the alert formats, the state coverage checks, the Daily Guide agent tests, the background tests (also inside QuickJS) and the server tests.
 - Why paste instead of reading SMS automatically: Google Play only lets default SMS apps hold the READ_SMS permission, and other apps cannot read WhatsApp chats. The realistic next step is an Android share target, so users tap Share on an alert and pick Lightline.
 
 ## Notes before launch

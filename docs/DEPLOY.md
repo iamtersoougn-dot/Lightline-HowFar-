@@ -66,6 +66,8 @@ Or, with the phone plugged in by USB and USB debugging on, press the green ▶ R
 
 **Check:** open Lightline, choose your state, tap the sync button (top right). No error toast means the phone is talking to Render and Neon.
 
+**Check background reminders:** open the Daily Guide's settings (the sliders icon on the Guide card). You should see **Background reminders**. Tap **Check now**: a "Background check done" message means the background Guide works on this phone. After that, Android runs it by itself about every hour, even with Lightline closed; the line shows when it last ran. If it never updates on a Tecno, Infinix or itel phone, set Lightline's battery setting to **No restrictions** (step 5).
+
 Whenever you change code: `npm run android:sync`, then build again.
 
 ## 4b. Live link for the judges (15 min)

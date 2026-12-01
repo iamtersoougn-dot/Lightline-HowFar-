@@ -12,6 +12,7 @@ _Last updated: 30 Nov 2026 (after audit: see `docs/AUDIT.md`)_
 | **Daily Guide agent** (learn, predict, brief, nudges, chat, explanations) | ✅ Built, 41 tests |
 | Online chat endpoint (Gemini by default, Claude optional; grounded) | ✅ Built; ⬜ needs `GEMINI_API_KEY` on Render; check with `npm run check:ai` |
 | Demo week for the video | ✅ Built (Settings → Daily Guide → Demo week, or any link ending in `#demo`) |
+| Background reminders on Android (hourly, works with the app closed) | ✅ Built and tested (Node, QuickJS, simulated Android); ⬜ check on a real phone with **Check now** (`docs/DEPLOY.md` step 4) |
 | Web version for judges (installable, works offline) | ✅ Built; ⬜ deploy on Vercel (`docs/DEPLOY.md` step 4b) |
 | Privacy policy | 🟨 Draft in `docs/PRIVACY.md`; needs company details and legal review |
 | Android APK | 🟨 Android project in `android/`; build in Android Studio (`docs/DEPLOY.md` step 4) |

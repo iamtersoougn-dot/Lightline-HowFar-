@@ -121,6 +121,32 @@ export default function GuideSettings({ guide, onClose, showToast }: Props) {
           </div>
         </div>
 
+        {guide.background.available && (
+          <div className={row}>
+            <span className="text-xs text-slate-200">
+              {L('Background reminders', 'Background reminders')}
+              <span className="block text-[10px] text-slate-500">
+                {guide.background.lastTickAt
+                  ? L(
+                      `Last checked ${new Date(guide.background.lastTickAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. Runs about every hour, even when Lightline is closed.`,
+                      `Last check ${new Date(guide.background.lastTickAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. E dey run every hour, even when app close.`
+                    )
+                  : L('Not run yet. Android runs it about every hour once Lightline is closed.', 'E never run. Android go run am every hour when app close.')}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                const done = await guide.runBackgroundNow();
+                showToast(done ? L('Background check done.', 'Background check don finish.') : L('Background check is not available.', 'Background check no dey available.'));
+              }}
+              className="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-100 text-[11px] font-semibold"
+            >
+              {L('Check now', 'Check now')}
+            </button>
+          </div>
+        )}
+
         <h3 className="text-[11px] uppercase tracking-wider text-slate-500 mt-4">{L('Privacy', 'Privacy')}</h3>
         <p className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-px" />

@@ -16,6 +16,9 @@ import {
   type PlannedNudge
 } from '../agent/governor';
 import { AgentStore } from '../agent/store';
+import { notificationId } from '../agent/notify';
+import { RUNNER_LABEL, type GuideSnapshot } from '../background/guideRunner';
+import { OfflineSyncEngine } from '../services/offlineSyncEngine';
 import type {
   AgentContext,
   AgentEvent,
@@ -53,18 +56,40 @@ export interface GuideInputs {
   ledgerVersion: number;
 }
 
-function hashId(key: string): number {
-  let h = 7;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-  return (Math.abs(h) % 800000) + 1000;
+
+/*
+ * Capacitor plugins answer to ANY method name, including `then`. Returning one from an async
+ * function makes JavaScript treat it as a pending result and call `.then()` on it, which goes
+ * to Android, fails, and the plugin never arrives. So these helpers return plain objects with
+ * just the functions the app uses.
+ */
+
+/** The background Guide plugin, on the Android app only. */
+async function backgroundRunner() {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return null;
+    const { BackgroundRunner } = await import('@capacitor/background-runner');
+    return {
+      dispatchEvent: (options: { label: string; event: string; details: object }) =>
+        BackgroundRunner.dispatchEvent(options) as Promise<unknown>
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function nativeNotifications() {
   try {
     const { Capacitor } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return null;
-    const { LocalNotifications } = await import('@capacitor/local-notifications');
-    return LocalNotifications;
+    const { LocalNotifications: LN } = await import('@capacitor/local-notifications');
+    return {
+      checkPermissions: () => LN.checkPermissions(),
+      requestPermissions: () => LN.requestPermissions(),
+      schedule: (options: Parameters<typeof LN.schedule>[0]) => LN.schedule(options),
+      cancel: (options: Parameters<typeof LN.cancel>[0]) => LN.cancel(options)
+    };
   } catch {
     return null;
   }
@@ -77,6 +102,9 @@ export function useDailyGuide(inputs: GuideInputs) {
   const [governor, setGovernor] = useState<GovernorState>(() => AgentStore.getGovernor(settings.demoMode));
   const [tick, setTick] = useState(() => Date.now());
   const [hiddenNudges, setHiddenNudges] = useState<string[]>([]);
+  const forgetting = useRef(false);
+  // Background Guide status (Android app only): shown in settings
+  const [background, setBackground] = useState<{ available: boolean; lastTickAt: string | null; ticks: number }>({ available: false, lastTickAt: null, ticks: 0 });
 
   // Re-run every 15 minutes, or hourly when the battery is low and not charging
   const lowPower = inputs.batteryPct < 15 && !inputs.isCharging;
@@ -181,7 +209,7 @@ export function useDailyGuide(inputs: GuideInputs) {
       if (perm?.display !== 'granted') return;
       await LN.schedule({
         notifications: plan.scheduled.map((n) => ({
-          id: hashId(n.insight.key),
+          id: notificationId(n.insight.key),
           title: 'Lightline: Wetin dey?',
           body: settings.language === 'pcm' ? n.insight.titlePcm : n.insight.title,
           largeBody: `${settings.language === 'pcm' ? n.insight.titlePcm : n.insight.title}\n\nWhy: ${n.insight.why}`,
@@ -189,6 +217,59 @@ export function useDailyGuide(inputs: GuideInputs) {
         }))
       }).catch(() => undefined);
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run]);
+
+  // ------------------------------------------------------------------ Background Guide (Android)
+  // Hands the Guide's latest data to the background runner, which keeps planning reminders
+  // while the app is closed, and takes back what it did: area reports it fetched (added to
+  // the Guide's memory) and reminders it scheduled (count toward today's limit, never repeated).
+  useEffect(() => {
+    if (demo || !run || !ctx || !inputs.zone || forgetting.current) return;
+    let cancelled = false;
+    backgroundRunner().then(async (BR) => {
+      if (!BR || cancelled || forgetting.current) return;
+      const since = Date.now() - 60 * 86_400_000;
+      const snapshot: GuideSnapshot = {
+        version: 1,
+        savedAt: new Date().toISOString(),
+        apiBase: API_BASE_URL,
+        deviceId: OfflineSyncEngine.getDeviceId(),
+        stateCode: inputs.stateCode,
+        stateName: inputs.stateName,
+        zone: inputs.zone!,
+        gen: inputs.gen,
+        chores: inputs.chores,
+        bankWeather: inputs.bankWeather,
+        marketRadar: inputs.marketRadar,
+        // Amounts, categories, dates and bank names only: no alert text or account digits
+        ledger: MoneyLedger.getEntries()
+          .filter((e) => new Date(e.occurredAtIso).getTime() >= since)
+          .map((e) => ({ id: e.id, institution: e.institution, direction: e.direction, amountNgn: e.amountNgn, category: e.category, occurredAtIso: e.occurredAtIso })),
+        journal: AgentStore.getJournal(),
+        settings,
+        governor: AgentStore.getGovernor(false)
+      };
+      const reply = (await BR.dispatchEvent({ label: RUNNER_LABEL, event: 'syncSnapshot', details: { snapshot } }).catch(() => null)) as
+        | { delivered?: GovernorState['delivered']; events?: AgentEvent[]; ticks?: number; lastTickAt?: string | null }
+        | null;
+      if (!reply || cancelled || forgetting.current) return;
+      setBackground({ available: true, lastTickAt: reply.lastTickAt ?? null, ticks: reply.ticks ?? 0 });
+      if (Array.isArray(reply.events) && reply.events.length) record(reply.events);
+      if (Array.isArray(reply.delivered) && reply.delivered.length) {
+        const g = AgentStore.getGovernor(false);
+        const known = new Set(g.delivered.map((d) => d.key));
+        const added = reply.delivered.filter((d) => !known.has(d.key));
+        if (added.length) {
+          const next = { ...g, delivered: [...g.delivered, ...added] };
+          AgentStore.saveGovernor(next, false);
+          setGovernor(next);
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run]);
 
@@ -251,6 +332,17 @@ export function useDailyGuide(inputs: GuideInputs) {
     });
   }, [inputs.isOnline]);
 
+  /** Runs one background check now (for testing on a phone), then refreshes the status. */
+  const runBackgroundNow = useCallback(async (): Promise<boolean> => {
+    const BR = await backgroundRunner();
+    if (!BR) return false;
+    const r = await BR.dispatchEvent({ label: RUNNER_LABEL, event: 'guideTick', details: {} }).catch(() => null);
+    if (!r) return false;
+    setBackground((b) => ({ ...b, lastTickAt: new Date().toISOString(), ticks: b.ticks + 1 }));
+    setJournalVersion((v) => v + 1); // re-sync picks up anything it fetched or scheduled
+    return true;
+  }, []);
+
   /** Hide a nudge banner without counting it as "not useful". */
   const hideNudge = useCallback((key: string) => {
     setHiddenNudges((list) => [...list, key]);
@@ -276,8 +368,15 @@ export function useDailyGuide(inputs: GuideInputs) {
     return { liveNudges: live, plannedNudges: planned };
   }, [run, ctx, governor.delivered, hiddenNudges]);
 
-  const forgetAll = useCallback(() => {
+  const forgetAll = useCallback(async () => {
+    // No syncing with the background until it has wiped its copy too, so nothing forgotten
+    // can come back from it
+    forgetting.current = true;
     AgentStore.forgetAll();
+    const BR = await backgroundRunner();
+    await BR?.dispatchEvent({ label: RUNNER_LABEL, event: 'forget', details: {} }).catch(() => undefined);
+    AgentStore.forgetAll(); // anything that slipped in while waiting
+    forgetting.current = false;
     setGovernor(AgentStore.getGovernor(demo));
     setJournalVersion((v) => v + 1);
   }, [demo]);
@@ -299,6 +398,8 @@ export function useDailyGuide(inputs: GuideInputs) {
     plannedNudges,
     feedback,
     hideNudge,
+    background,
+    runBackgroundNow,
     ask,
     record,
     forgetAll,

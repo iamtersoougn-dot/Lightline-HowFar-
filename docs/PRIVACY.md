@@ -62,6 +62,8 @@ Under the NDPA you can ask to access, correct or delete personal data we hold ab
 
 If you allow notifications, the Daily Guide schedules reminders on your phone. You choose how many (Off, Few: up to 3 a day, Normal: up to 5 a day) and set quiet hours. Reminders are created on your phone, not sent from our server.
 
+
+**Background reminders (Android):** so reminders stay up to date when Lightline is closed, the app keeps a working copy of the Daily Guide's data in the app's private storage on your phone, for a background task Android runs about once an hour. That copy holds your light, generator and price history, your settings, and from your bank alerts only the amount, category, date and bank name (no alert text, names or account digits). The background task's only network request is the same public area update the app makes (light status, bank network and prices for your state). "Forget everything" wipes the background copy too.
 ## 8. Children
 
 Lightline is not intended for anyone under 18. [Confirm with counsel.]

@@ -6,19 +6,22 @@
   "scripts": {
     "dev": "vite",
     "server": "tsx watch server/index.ts",
-    "build": "tsc && vite build",
-    "test": "tsx scripts/test-parser.ts && tsx scripts/test-parser-extra.ts && tsx scripts/test-states.ts && tsx scripts/test-agent.ts && tsx scripts/test-server.ts",
+    "build": "npm run build:runner && tsc && vite build",
+    "test": "tsx scripts/test-parser.ts && tsx scripts/test-parser-extra.ts && tsx scripts/test-states.ts && tsx scripts/test-agent.ts && npm run test:background && tsx scripts/test-server.ts",
     "gen:schema": "tsx scripts/gen-schema.ts",
     "demo:print": "tsx scripts/demo-print.ts",
     "start": "tsx server/index.ts",
     "test:server": "tsx scripts/test-server.ts",
     "check:ai": "tsx scripts/check-ai.ts",
     "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "build:runner": "node scripts/build-runner.mjs",
+    "test:background": "npm run build:runner && tsx scripts/test-background.ts"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",
     "@capacitor/app": "^6.0.0",
+    "@capacitor/background-runner": "^2.3.1",
     "@capacitor/core": "^6.0.0",
     "@capacitor/device": "^6.0.0",
     "@capacitor/local-notifications": "^6.0.0",
@@ -41,6 +44,7 @@
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
+    "quickjs-emscripten": "^0.31.0",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.2",
     "vite": "^5.4.8"

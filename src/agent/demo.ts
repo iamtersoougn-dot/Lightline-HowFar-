@@ -184,7 +184,8 @@ export function buildDemoWorld(realNow: Date, hour: number, minute: number, sett
     totalGenHoursThisWeek: 11.2
   };
 
-  const bankWeather: BankWeatherItem[] = INITIAL_BANK_WEATHER.map((b) =>
+  // In the demo world these are the scenario's live figures, not the app's example data
+  const bankWeather: BankWeatherItem[] = INITIAL_BANK_WEATHER.map(({ isSample: _example, ...b }) =>
     b.institutionId === 'zenith' && hour >= 9
       ? { ...b, appTransferSuccessPct: 41, posCardSuccessPct: 88, ussdSuccessPct: 70, avgLatencySec: 140, reportsLastHour: 52, statusAdvisory: 'HIGH_FAILURE_HOLD_ON' as const, lastUpdatedIso: now.toISOString() }
       : b.institutionId === 'zenith'

@@ -23,7 +23,8 @@ Tests after the audit, all passing: 12 alert formats, the 37-state checks, 41 ag
 
 1. ~~Split `src/App.tsx` into one file per tab.~~ **Done 1 Dec 2026:** logic in `src/hooks/useLightlineApp.ts`, one file per screen. Checked by photographing 17 screens before and after at a frozen time: identical apart from the animated generator flame.
 2. ~~Anonymous device ID for crowd reports.~~ **Done 1 Dec 2026:** each phone's latest report counts once for an area and per bank channel; the server stores only a salted hash (`REPORTER_SALT`). Limit: someone who reinstalls the app or scripts many IDs gets new votes; the per-IP sync limit still applies.
-3. **Android background refresh** (WorkManager) so reminders update without opening the app.
+3. ~~Android background refresh.~~ **Done 1 Dec 2026:** the Daily Guide runs in the background about hourly (Capacitor Background Runner on Android WorkManager): fetches area updates (not on low battery), re-plans with the same limits, schedules notifications, and hands what it did back to the app. Tested in Node and inside QuickJS (the engine the plugin uses on Android), plus the app run in Chromium with a simulated Android layer.
+   - **Found and fixed while testing:** since 10 Nov the app's notification helper returned the Capacitor plugin from an async function. Capacitor plugins answer to any method name, including `then`, so on a real phone the call failed and **no Daily Guide reminder would ever have been scheduled**. The helpers now return plain objects. Also fixed: "Forget everything" now waits for the background copy to be wiped, so nothing forgotten can come back; the demo week's bank figures were wrongly marked as example data.
 4. **Real data partners** for bank network status and DisCo schedules, so new users see live figures from day one.
 5. **Hausa, Yoruba and Igbo** for the Guide and the main screens.
 6. **Error reporting** that never includes bank alert content.
