@@ -32,7 +32,8 @@ const STORAGE_KEYS = {
   OUTBOX: 'howfar_v1_outbox_queue',
   SELECTED_ZONE: 'howfar_v2_selected_zone_id',
   SELECTED_STATE: 'howfar_v2_selected_state',
-  LEGACY_SELECTED_CITY: 'howfar_v1_selected_city'
+  LEGACY_SELECTED_CITY: 'howfar_v1_selected_city',
+  DEVICE_ID: 'lightline_device_id'
 };
 
 const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:4000';
@@ -517,6 +518,23 @@ export class OfflineSyncEngine {
     return safeRead<OutboxMutation[]>(STORAGE_KEYS.OUTBOX, []);
   }
 
+  /**
+   * A random ID for this phone, made once and sent with community reports so the server can
+   * count one vote per phone. It contains nothing about the person and is never sent with
+   * bank alerts (those never leave the phone). Reinstalling the app makes a new one.
+   */
+  static getDeviceId(): string {
+    let id = safeRead<string | null>(STORAGE_KEYS.DEVICE_ID, null);
+    if (typeof id !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+      const c = globalThis.crypto;
+      id = c?.randomUUID
+        ? c.randomUUID()
+        : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      safeWrite(STORAGE_KEYS.DEVICE_ID, id);
+    }
+    return id;
+  }
+
   /** At most 500 reports wait offline; the oldest are dropped first (they are stale by then). */
   static saveOutbox(queue: OutboxMutation[]): void {
     safeWrite(STORAGE_KEYS.OUTBOX, queue.slice(-OUTBOX_MAX));
@@ -686,7 +704,7 @@ export class OfflineSyncEngine {
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/sync-outbox`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Lightline-Device': this.getDeviceId() },
         // The server takes up to 200 reports per request; the rest go on the next sync
         body: JSON.stringify({ mutations: outbox.slice(0, OUTBOX_BATCH) })
       });

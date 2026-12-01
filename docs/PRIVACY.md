@@ -32,6 +32,8 @@ All of this is stored in the app's private storage on your device. Android's aut
 
 **Where it is stored:** community reports are stored in a Postgres database run by Neon, in its AWS Europe Central (Frankfurt, Germany) region, and handled by our server on Render, also in Frankfurt. This is a transfer outside Nigeria; see section 4.
 
+**Anonymous phone ID:** the first time you send a community report, the app makes a random ID for your phone. It is sent with your community reports (never with bank alerts, which stay on your phone) so that repeated taps from one phone count as one vote. It contains nothing about you, and our server stores only a scrambled form of it that can't be turned back into the ID. Reinstalling the app creates a new one.
+
 **Technical data:** our server sees your device's IP address when the app connects. We use it only to protect the service (for example, limiting how many chat questions one device can send in 10 minutes) and do not store it with your reports.
 
 ## 3. AI processing and transfer outside Nigeria

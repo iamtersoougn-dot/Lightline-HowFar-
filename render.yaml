@@ -20,5 +20,7 @@ services:
         sync: false # paste your Gemini key in the Render dashboard
       - key: GUIDE_MODEL
         sync: false # optional; leave empty for the default
+      - key: REPORTER_SALT
+        generateValue: true # secret used to scramble anonymous phone IDs; Render makes one
       - key: GUIDE_DAILY_LIMIT
         value: "300" # most paid AI chat calls per day; beyond it, chat answers on the phone

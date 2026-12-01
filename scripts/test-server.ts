@@ -20,7 +20,7 @@ import type { AddressInfo } from 'node:net';
 const { normaliseDatabaseUrl, createDb, migrate } = await import('../server/db');
 const { createApp } = await import('../server/app');
 const { chatOptionsFromEnv, createAgentChatHandler, DEFAULT_MODELS } = await import('../server/agentChat');
-const { reportTime } = await import('../server/store');
+const { reportTime, reporterKey } = await import('../server/store');
 
 let passed = 0;
 let skipped = 0;
@@ -200,6 +200,41 @@ if (!TEST_DB) {
     ok(st['os-capital'] === 'UNKNOWN', `13h: ${st['os-capital']}`);
   });
 
+  await test('db: one phone, one vote (areas and banks)', async () => {
+    const ping = (zone: string, state: string, minsAgo: number, id: string, key: string | null) =>
+      db.query(`INSERT INTO power_pings (client_mutation_id, zone_id, grid_state, created_at, reporter_key) VALUES ($1, $2, $3, NOW() - ($4 || ' minutes')::interval, $5)`, [id, zone, state, String(minsAgo), key]);
+    // Phone A taps "no light" three times; two neighbours (B, C) say light is on
+    for (let i = 1; i <= 3; i++) await ping('ba-capital', 'OFF_GRID', i, `ov-a-${i}`, 'phoneA');
+    await ping('ba-capital', 'ON_GRID', 5, 'ov-b', 'phoneB');
+    await ping('ba-capital', 'ON_GRID', 5, 'ov-c', 'phoneC');
+    const z = (await db.query("SELECT current_state, recent_confirmations FROM v_live_neighborhood_power WHERE zone_id = 'ba-capital'")).rows[0];
+    ok(z.current_state === 'ON_GRID', `repeated taps from one phone must not win: ${z.current_state}`);
+    ok(Number(z.recent_confirmations) === 2, `confirmations count phones agreeing: ${z.recent_confirmations}`);
+
+    const bank = (key: string, outcome: string, id: string) =>
+      db.query(`INSERT INTO bank_telemetry_logs (client_mutation_id, institution_id, institution_name, institution_type, channel, outcome, reporter_key) VALUES ($1, 'gtbank', 'GTBank', 'COMMERCIAL_BANK', 'USSD', $2, $3)`, [id, outcome, key]);
+    for (let i = 0; i < 5; i++) await bank('phoneA', 'FAILED_REVERSED', `ob-a-${i}`);
+    await bank('phoneB', 'INSTANT', 'ob-b');
+    await bank('phoneC', 'INSTANT', 'ob-c');
+    const w = (await db.query("SELECT success_rate_pct, total_reports_60m FROM v_live_bank_weather WHERE institution_id = 'gtbank' AND channel = 'USSD'")).rows[0];
+    ok(Number(w.success_rate_pct) === 67 && Number(w.total_reports_60m) === 3, `bank: ${JSON.stringify(w)}`);
+  });
+
+  await test('db: the phone ID is stored only in scrambled form', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const r = await (await fetch(`${base}/api/v1/sync-outbox`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-lightline-device': id },
+      body: JSON.stringify({ mutations: [{ mutationId: 'dev1', type: 'PING_POWER', payload: { zoneId: 'go-capital', stateCode: 'GO', gridState: 'ON_GRID' }, createdAtIso: now }] })
+    })).json();
+    ok(r.processedIds.includes('dev1'), JSON.stringify(r));
+    const key = (await db.query("SELECT reporter_key FROM power_pings WHERE client_mutation_id = 'dev1'")).rows[0].reporter_key;
+    ok(/^[0-9a-f]{32}$/.test(key) && key !== id && !key.includes(id.slice(0, 8)), `stored key ${key}`);
+    ok(key === reporterKey(id), 'same phone → same key');
+    ok(reporterKey('short') === null && reporterKey('<script>alert(1)</script>xxxxxxx') === null, 'malformed IDs ignored');
+    ok(reporterKey(id, 'salt-a') !== reporterKey(id, 'salt-b'), 'salt changes the key');
+  });
+
   await test('db: the same report sent twice is stored once', async () => {
     await post([{ mutationId: 'p1', type: 'PING_POWER', payload: { zoneId: 'ri-rumuola', stateCode: 'RI', gridState: 'OFF_GRID' }, createdAtIso: now }]);
     const n = await db.query("SELECT count(*)::int AS n FROM power_pings WHERE zone_id = 'ri-rumuola'");
@@ -246,6 +281,14 @@ if (!TEST_DB) {
     ok(snap, 'snapshot received');
     const z = snap!.zones.find((x) => x.zoneId === 'ri-rumuola');
     ok(z && z.currentState === 'OFF_GRID' && z.stateCode === 'RI' && z.recentConfirmations === 1, JSON.stringify(z));
+    // The app's anonymous phone ID is stable and travels with its reports
+    const deviceId = OfflineSyncEngine.getDeviceId();
+    ok(deviceId === OfflineSyncEngine.getDeviceId() && /^[A-Za-z0-9-]{16,64}$/.test(deviceId), `device id ${deviceId}`);
+    OfflineSyncEngine.saveOutbox([{ mutationId: 'app-dev-1', type: 'PING_POWER', payload: { zoneId: 'ek-capital', stateCode: 'EK', gridState: 'OFF_GRID' }, createdAtIso: new Date().toISOString(), retryCount: 0 } as any]);
+    await OfflineSyncEngine.flushOutbox();
+    const sent = (await db.query("SELECT reporter_key FROM power_pings WHERE client_mutation_id = 'app-dev-1'")).rows[0];
+    ok(sent && sent.reporter_key === reporterKey(deviceId), 'app reports carry its scrambled phone key');
+
     const fc = await OfflineSyncEngine.pullLiveSnapshot('FC');
     const radar = fc!.marketRadar.find((m) => m.locationTitle === 'Conoil Gwarinpa');
     ok(radar && radar.priceNgn === 1060 && typeof radar.priceNgn === 'number' && radar.stateCode === 'FC', JSON.stringify(radar));

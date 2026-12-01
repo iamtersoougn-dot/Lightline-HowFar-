@@ -119,9 +119,17 @@ CREATE TABLE IF NOT EXISTS public.market_radar_reports (
 
 CREATE INDEX IF NOT EXISTS idx_market_radar_state_time ON public.market_radar_reports (state_code, created_at DESC);
 
+-- 4b. ONE PHONE, ONE VOTE. Each phone sends a random anonymous ID; the server stores only a
+--     scrambled (salted hash) form, never the ID itself, and never anything linking it to a
+--     person. Used so repeated taps from one phone count once. Older app builds send none.
+ALTER TABLE public.power_pings ADD COLUMN IF NOT EXISTS reporter_key TEXT;
+ALTER TABLE public.bank_telemetry_logs ADD COLUMN IF NOT EXISTS reporter_key TEXT;
+ALTER TABLE public.market_radar_reports ADD COLUMN IF NOT EXISTS reporter_key TEXT;
+
 -- 5. LIVE VIEW: AREA POWER STATUS. Areas nobody has reported show UNKNOWN, never a guess.
 --    Status is a vote over the last 90 minutes where each report counts less as it ages
---    (half its weight after ~14 minutes). So one stray or mistaken tap can't overrule several
+--    (half its weight after ~14 minutes), counting each phone's latest report once. So one stray
+--    or mistaken tap, or one phone tapping repeatedly, can't overrule several
 --    recent neighbours, but a real change (light just came back) wins within minutes.
 --    With no report in 90 minutes, the latest report from the last 12 hours stands;
 --    anything older shows UNKNOWN ("no recent reports").
@@ -145,9 +153,14 @@ LEFT JOIN LATERAL (
         COUNT(*) AS n,
         MAX(created_at) AS last_at,
         ROUND(AVG(voltage_estimate))::INT AS avg_voltage
-    FROM public.power_pings pp
-    WHERE pp.zone_id = fz.id
-      AND pp.created_at >= NOW() - INTERVAL '90 minutes'
+    FROM (
+        -- each phone's latest report only (reports from older builds count one each)
+        SELECT DISTINCT ON (COALESCE(reporter_key, client_mutation_id)) grid_state, created_at, voltage_estimate
+        FROM public.power_pings
+        WHERE zone_id = fz.id
+          AND created_at >= NOW() - INTERVAL '90 minutes'
+        ORDER BY COALESCE(reporter_key, client_mutation_id), created_at DESC
+    ) pp
     GROUP BY grid_state
     ORDER BY weight DESC, last_at DESC
     LIMIT 1
@@ -161,7 +174,7 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) latest ON TRUE;
 
--- 6. LIVE VIEW: BANK & POS NETWORK WEATHER (last 60 minutes, national)
+-- 6. LIVE VIEW: BANK & POS NETWORK WEATHER (last 60 minutes, national, one vote per phone)
 CREATE OR REPLACE VIEW public.v_live_bank_weather AS
 SELECT
     institution_id,
@@ -178,8 +191,14 @@ SELECT
     )::INT AS success_rate_pct,
     ROUND(AVG(latency_seconds))::INT AS avg_latency_sec,
     MAX(created_at) AS last_reported_at
-FROM public.bank_telemetry_logs
-WHERE created_at >= NOW() - INTERVAL '60 minutes'
+FROM (
+    -- each phone's latest outcome per bank and channel (older builds' reports count one each)
+    SELECT DISTINCT ON (institution_id, channel, COALESCE(reporter_key, client_mutation_id))
+        institution_id, institution_name, institution_type, channel, outcome, latency_seconds, created_at
+    FROM public.bank_telemetry_logs
+    WHERE created_at >= NOW() - INTERVAL '60 minutes'
+    ORDER BY institution_id, channel, COALESCE(reporter_key, client_mutation_id), created_at DESC
+) latest_per_phone
 GROUP BY institution_id, channel;
 
 -- 7. SEED AREAS: sample feeders for FCT and Lagos, a city-wide capital area for every other state

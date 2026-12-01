@@ -6,7 +6,7 @@ import cors from 'cors';
 import { StateCode, isStateCode, legacyCityToState } from '../src/data/nigeriaStates';
 import { createAgentChatHandler, type AgentChatOptions } from './agentChat';
 import type { Db } from './db';
-import { bootstrap, ingest, type Mutation } from './store';
+import { bootstrap, ingest, reporterKey, type Mutation } from './store';
 
 export interface AppOptions {
   db: Db | null;
@@ -75,9 +75,10 @@ export function createApp(opts: AppOptions) {
     }
 
     const processedIds: string[] = [];
+    const reporter = reporterKey(req.headers['x-lightline-device']);
     for (const m of batch) {
       try {
-        if (await ingest(opts.db, m)) processedIds.push(m.mutationId);
+        if (await ingest(opts.db, m, new Date(), reporter)) processedIds.push(m.mutationId);
       } catch (err) {
         // Database trouble: leave it in the phone's outbox to retry later
         console.error(`[sync] ${m?.mutationId}:`, (err as Error).message);

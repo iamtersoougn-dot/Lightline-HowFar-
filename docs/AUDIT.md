@@ -22,7 +22,7 @@ Tests after the audit, all passing: 12 alert formats, the 37-state checks, 41 ag
 ## Recommended next (not done)
 
 1. ~~Split `src/App.tsx` into one file per tab.~~ **Done 1 Dec 2026:** logic in `src/hooks/useLightlineApp.ts`, one file per screen. Checked by photographing 17 screens before and after at a frozen time: identical apart from the animated generator flame.
-2. **Anonymous device ID for crowd reports**, so one phone can't vote many times on an area or a bank.
+2. ~~Anonymous device ID for crowd reports.~~ **Done 1 Dec 2026:** each phone's latest report counts once for an area and per bank channel; the server stores only a salted hash (`REPORTER_SALT`). Limit: someone who reinstalls the app or scripts many IDs gets new votes; the per-IP sync limit still applies.
 3. **Android background refresh** (WorkManager) so reminders update without opening the app.
 4. **Real data partners** for bank network status and DisCo schedules, so new users see live figures from day one.
 5. **Hausa, Yoruba and Igbo** for the Guide and the main screens.

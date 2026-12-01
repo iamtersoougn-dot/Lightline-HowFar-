@@ -46,7 +46,8 @@ _Last updated: 30 Nov 2026 (after audit: see `docs/AUDIT.md`)_
 - [ ] Render paid plan (about $7/month) when real users arrive, so the first request isn't slow after the server sleeps
 - [x] Rate-limit `/api/v1/sync-outbox` per device (60 syncs / 10 min) and validate every report
 - [x] One stray report can't flip an area's status (recency-weighted vote; reports older than 12 h expire)
-- [ ] Per-device limits on reports from the same phone (needs an anonymous device ID)
+- [x] One phone, one vote: anonymous phone ID, stored only in scrambled form
+- [ ] Stronger abuse checks if needed later (e.g. Play Integrity), since reinstalling gives a new ID
 - [ ] Android 13+ notification permission prompt flow tested; exact-alarm behaviour on Tecno/Infinix (aggressive battery savers can delay notifications; add a "keep Lightline unrestricted" tip)
 - [x] Example data labelled "Example" and kept out of the Daily Guide; live data replaces it
 - [ ] Check current DisCo tariffs and per-state DisCo mapping
