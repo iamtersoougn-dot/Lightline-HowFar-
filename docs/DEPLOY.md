@@ -88,18 +88,19 @@ Judges need a link that works until 6 May 2027. The web version is free on Verce
 - Turn on **Do Not Disturb exceptions** if you record at night, or simply record in the day: demo mode lets you pick the time.
 - For smarter answers on camera: **Daily Guide settings → Smarter chat answers (online)** on. Leave "Include money totals" off to show the privacy point.
 
-## 6. Recording plan (about 2 minutes of video)
+## 6. Demo video (Championship rules: at most 2 minutes, English, 1080p, your face in a small webcam box in the corner)
 
-Use the phone's screen recorder, with your voice or captions. Settings → Daily Guide → **Demo week** on.
+**How to record:** open the judges' link (`…/#demo`) in Chrome on a laptop, with the window narrowed to phone width (or DevTools → phone view). Record with Loom or OBS so your webcam sits in a corner box. Add one 5-second clip from your phone showing a real Lightline notification arriving (step 5). Speak English; the app can show Pidgin on screen. The bar on screen says "Demo week (simulated data)", which covers the rule that sample data must be labelled.
 
-| Time on screen | Tap | Show and say |
-|---|---|---|
-| 0:00–0:15 | (Today tab) | "Lightline: wetin dey? Light, gen fuel, prices, bank network and money, for all 36 states and the FCT. Meet the Daily Guide." |
-| 0:15–0:35 | **6:00am** | The morning brief opens by itself: light likely off 7–11pm (6 of the last 7 days), gen fuel lasts about 2 days, fuel up 8%. "It learned this on the phone, from this week." |
-| 0:35–0:60 | **12:30pm** | The notification: "Zenith app failing, use POS (88%)". Point at the **Why** line. Scroll to **Planned reminders: 5pm do heavy chores · 6:15pm charge before light goes**. "It plans ahead, and it limits itself to a few reminders a day." |
-| 1:00–1:25 | **Ask Guide** | Type or say: *How much fuel I go need this week?* It answers in Pidgin with the litres and ₦, plus the reason. Then *Is my bank working?* |
-| 1:25–1:40 | **6:15pm** | "Light likely off 7pm–11pm tonight. Charge your phone and power bank now." Tap **Not useful** on one card: "You stay in control." |
-| 1:40–1:50 | **9:00pm** | "No light now. It usually comes back around 11pm." The gen is running. |
-| 1:50–2:00 | Settings | Reminders Off / Few / Normal, quiet hours, "bank alerts never leave the phone", **Forget everything**. "Works offline. Private by default." |
+Follows the Submission Guide storyboard (about 280 spoken words):
+
+| Time | Storyboard | Tap | Show and say |
+|---|---|---|---|
+| 0:00–0:22 | The user and the problem | (Today tab) | "Every Nigerian does sums all day: when will light come, will my gen fuel last, is my bank's app working, how much did POS charges cost me? Lightline does those sums for you, in all 36 states and the FCT." |
+| 0:22–0:46 | The agent at work | **6:00am**, then **12:30pm** | The morning brief opens by itself: light likely off 7–11pm (6 of the last 7 days), gen fuel lasts about 2 days. At 12:30 a reminder: "Zenith app failing, use POS". Point at the **Why** line. |
+| 0:46–1:16 | How it works | **Ask Guide**, then **6:15pm** | Ask *How much fuel I go need this week?* It answers with litres and ₦ and the reason. "It watches, learns your pattern on the phone, decides, and acts: here it planned 'charge your phone before 7pm' on its own. It sends at most 3 or 5 reminders a day, never in quiet hours, and goes quiet if you tap Not useful twice." Tap **Not useful** on one card. |
+| 1:16–1:40 | Evidence: one failure and its fix, test numbers | (phone clip, then Settings) | "In testing we found reminders never reached Android phones: a wiring fault between the app and the phone. We fixed it and added a simulated-phone test so it can't come back. Now 41 agent tests, 18 server tests and 10 background tests pass." Show the real notification on the phone. |
+| 1:40–1:52 | Why it wins | Settings | "Your bank alerts never leave your phone. It works offline, on cheap Android phones, and it answers even with no data." Show **Forget everything**. |
+| 1:52–2:00 | Next steps and the try-it link | (end card) | "Next: a field test in three states. Try it now, no login: [your Vercel link]#demo." |
 
 Tip: turn on airplane mode for one chat question to show it still answers ("Answered on this phone").

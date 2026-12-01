@@ -12,7 +12,7 @@ export default function DemoBar({ guide }: { guide: DailyGuide }) {
       <div className="flex items-center gap-2">
         <Clapperboard className="w-4 h-4 text-violet-300 shrink-0" />
         <p className="flex-1 min-w-0 text-[11px] text-violet-100">
-          <span className="font-bold">Demo week</span> · {ctx?.now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · Gwarinpa, Abuja
+          <span className="font-bold">Demo week</span> <span className="text-violet-300">(simulated data)</span> ·{ctx?.now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · Gwarinpa, Abuja
           {current && <span className="text-violet-300"> · {current.story}</span>}
         </p>
         <button type="button" onClick={() => guide.updateSettings({ demoMode: false })} className="text-[11px] font-semibold text-violet-200 underline underline-offset-2">

@@ -18,23 +18,34 @@ _Last updated: 30 Nov 2026 (after audit: see `docs/AUDIT.md`)_
 | Android APK | 🟨 Android project in `android/`; build in Android Studio (`docs/DEPLOY.md` step 4) |
 | GitHub repo | ✅ `iamtersoougn-dot/lightline-howfar-` (public) |
 
-## Dubai Create AI Agents Championship (Best Personal AI Agent), due Dec 2026 – Jan 2027
+## Dubai Create AI Agents Championship (Best Personal AI Agent)
 
-- [x] Agent layer with clear Observe → Learn → Decide → Act → Explain loop
-- [x] Personalised: learns each user's area, gen use, bank, spending, route
-- [x] Productivity: plans reminders ahead (chores before the outage, charge before 7pm)
-- [x] Accessibility: Pidgin + English, voice input where supported, read-aloud, works offline on low-end phones
-- [x] One-line explanation on every suggestion and chat answer
-- [x] Demo mode with a simulated week and 4 filmable moments (6:00am, 12:30pm, 6:15pm, 9:00pm)
-- [x] One-page architecture note (`docs/AGENT_ARCHITECTURE.md`)
-- [ ] Deploy backend: Neon database + Render web service + `GEMINI_API_KEY` (`docs/DEPLOY.md` steps 1–3)
-- [ ] Build a debug APK and record the demo on a real Android phone, ideally a Tecno/Infinix/itel (`docs/DEPLOY.md` steps 4–6)
-- [x] Demo video script (shot list in `docs/DEPLOY.md` step 6)
-- [ ] Pitch deck: problem (the daily calculations from the "Nigerian day" list), agent loop diagram, demo stills, safeguards, test results, roadmap
-- [ ] Short field test: 5–10 real users in 2–3 states for one week, so the deck can show real (not only demo) predictions
-- [ ] Confirm entry rules: one agent per category? (TripWatch is in Best Societal AI Agent)
-- [ ] Portal opens 4 Dec 2026, deadline 4 Jan 2027: submit the Vercel `#demo` link (no login needed); keep it and the Render server running until 6 May 2027
-- [x] Running costs capped: `GUIDE_DAILY_LIMIT` on AI calls, repeat answers reused
+Entering more than one category is allowed (confirmed). TripWatch is in Best Societal, OmniAssist in Best Business, Lightline in Best Personal. Each needs its own "Submit Again" registration.
+
+**Dates:** portal opens 4 Dec 2026 · deadline 4 Jan 2027 (aim for 30 Dec) · semi-finalists end of Jan · semi-final pitches March · Grand Finale 6 May 2027, Dubai.
+
+**Judging:** real value and problem validation 20% · technical execution 20% · business viability 20% · trust, safety and human oversight 15% · innovation 15% · pitch 10%. Rules: never present estimates as measured, show one failure and its fix, label all sample data.
+
+**The four things to submit**
+- [ ] **1. Working agent:** a link kept live until 6 May 2027 (Vercel `#demo` link, no login needed; Render server running). Needs `docs/DEPLOY.md` steps 1–3 and 4b.
+- [ ] **2. Pitch deck:** cover + 12 slides + closing: concept and agent, problem and solution, customers and market (TAM/SAM/SOM), how the agent works (with the demo video), architecture and safety, performance numbers, user validation, competition, revenue model, go-to-market, roadmap, founder's story.
+- [ ] **3. Demo video:** at most 2 min, English, 1080p, face in a webcam box (plan in `docs/DEPLOY.md` step 6).
+- [ ] **4. Pitch video:** at most 6 min: the demo plus 4 min presenting the deck, face visible throughout; unlisted YouTube, Vimeo or Canva link.
+- [ ] **Portal:** AI Agent Business Canvas answers (each marked Guess / Explained / Demonstrated / Validated).
+
+**Done**
+- [x] Agent loop Observe → Learn → Decide → Act → Explain, with an explanation on every suggestion
+- [x] Personal: learns each user's area, gen use, bank, spending; plans reminders ahead
+- [x] Accessibility: Pidgin + English, voice where supported, offline, low-end phones
+- [x] Human control: reminder limit, quiet hours, Not useful, Forget everything, AI chat off by default
+- [x] Demo week, labelled "simulated data" on screen
+- [x] Failure and fix for the video: reminders never reached Android; fixed and covered by a simulated-phone test
+- [x] Running costs capped (`GUIDE_DAILY_LIMIT`, repeat answers reused)
+
+**Gaps that cost marks**
+- [ ] **User validation (20%):** nothing yet. At minimum 3–5 "tell me about the last time light went…" conversations, quoted in the deck; better, a one-week field test with 5–10 users in 2–3 states.
+- [ ] **Business viability (20%):** pick a revenue model and price hypothesis for the Canvas.
+- [ ] **Performance numbers:** measure on the deployed app (chat reply time, cost per chat, app size, works offline) rather than estimate.
 
 ## Before a public launch (Play Store)
 
