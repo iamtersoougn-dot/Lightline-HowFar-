@@ -12,6 +12,15 @@ A personal agent that learns your light, generator, fuel, bank and spending patt
 - Online chat is optional: set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY` with `GUIDE_AI_PROVIDER=anthropic`) on the server, and check it with `npm run check:ai`. Without a key, chat answers on the phone.
 - Privacy: [`docs/PRIVACY.md`](docs/PRIVACY.md) (draft). Status and launch checklist: [`docs/STATUS.md`](docs/STATUS.md).
 
+## Where the code lives
+
+- `src/App.tsx`: puts the screens together (about 160 lines)
+- `src/hooks/useLightlineApp.ts`: the app's data and actions (reports, generator, chores, prices, sync)
+- `src/components/tabs/`: one file per screen: `TodayTab`, `BankTab`, `ChoresTab`, `FuelFareTab` (Money is `src/components/MoneyTab.tsx`)
+- `src/components/AppHeader.tsx`, `BottomNav.tsx`: top bar and bottom tabs
+- `src/agent/`, `src/components/guide/`: the Daily Guide
+- `server/`: the backend
+
 ## Run locally
 
 ```bash
