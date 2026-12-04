@@ -1,6 +1,6 @@
 # Lightline status and launch checklist
 
-_Last updated: 30 Nov 2026 (after audit: see `docs/AUDIT.md`)_
+_Last updated: 4 Dec 2026 (live link up)_
 
 ## Where it stands
 
@@ -27,7 +27,7 @@ Entering more than one category is allowed (confirmed). TripWatch is in Best Soc
 **Judging:** real value and problem validation 20% · technical execution 20% · business viability 20% · trust, safety and human oversight 15% · innovation 15% · pitch 10%. Rules: never present estimates as measured, show one failure and its fix, label all sample data.
 
 **The four things to submit**
-- [ ] **1. Working agent:** a link kept live until 6 May 2027 (Vercel `#demo` link, no login needed; Render server running). Needs `docs/DEPLOY.md` steps 1–3 and 4b.
+- [x] **1. Working agent:** live since 4 Dec 2026 at **https://lightline-how-far.vercel.app/#demo** (no login needed; opens the labelled demo week). Server: https://lightline-api.onrender.com (Render free, Frankfurt) with Neon Postgres (Frankfurt) and Gemini chat, checked end to end ("Worded by AI from your figures"). Keep both running until 6 May 2027.
 - [ ] **2. Pitch deck:** cover + 12 slides + closing: concept and agent, problem and solution, customers and market (TAM/SAM/SOM), how the agent works (with the demo video), architecture and safety, performance numbers, user validation, competition, revenue model, go-to-market, roadmap, founder's story.
 - [ ] **3. Demo video:** at most 2 min, English, 1080p, face in a webcam box (plan in `docs/DEPLOY.md` step 6).
 - [ ] **4. Pitch video:** at most 6 min: the demo plus 4 min presenting the deck, face visible throughout; unlisted YouTube, Vimeo or Canva link.
@@ -40,6 +40,7 @@ Entering more than one category is allowed (confirmed). TripWatch is in Best Soc
 - [x] Human control: reminder limit, quiet hours, Not useful, Forget everything, AI chat off by default
 - [x] Demo week, labelled "simulated data" on screen
 - [x] Failure and fix for the video: reminders never reached Android; fixed and covered by a simulated-phone test
+- [x] Second failure and fix, found on the live server (4 Dec): online chat silently fell back to the phone at 12:30pm in the demo, because the app's summary of suggestions was longer than the server accepts. Fixed, and a new test sends the app's real request through the server's checks at every demo moment (fails on the old code at 12:30pm).
 - [x] Running costs capped (`GUIDE_DAILY_LIMIT`, repeat answers reused)
 
 **Gaps that cost marks**
