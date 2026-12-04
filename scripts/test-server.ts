@@ -313,6 +313,35 @@ if (!TEST_DB) {
   await db.end();
 }
 
+await test('the app\'s chat request passes the server\'s checks at every demo moment, in both languages', async () => {
+  const { buildDemoWorld, DEMO_TIMES } = await import('../src/agent/demo');
+  const { runAgent } = await import('../src/agent/agent');
+  const { askGuide } = await import('../src/agent/chat');
+  const { DEFAULT_SETTINGS } = await import('../src/agent/store');
+  const { validateChatBody } = await import('../server/agentChat');
+  for (const money of [false, true]) {
+    for (const t of DEMO_TIMES) {
+      for (const q of ['How much fuel will I need this week?', 'Wetin dey today?', 'How much I don spend this week?']) {
+        const settings = { ...DEFAULT_SETTINGS, demoMode: true, aiChatOnline: true, shareMoneyWithAi: money };
+        const ctx = buildDemoWorld(new Date(), t.hour, t.minute, settings).ctx;
+        const r = runAgent(ctx);
+        let checked = false;
+        await askGuide(q, ctx, r.patterns, r.insights, {
+          online: true,
+          endpoint: 'test',
+          fetchImpl: (async (_u: unknown, init: { body: string }) => {
+            const v = validateChatBody(JSON.parse(init.body));
+            if (!v.ok) throw new Error(`refused at ${t.label} (${q}): ${v.error}`);
+            checked = true;
+            return new Response(JSON.stringify({ text: 'ok' }), { status: 200 });
+          }) as unknown as typeof fetch
+        }).then((a) => { if (a.note && /not reachable|no reach/.test(a.note)) throw new Error(`fell back at ${t.label} (${q})`); });
+        if (!checked && (money || /fuel/i.test(q))) throw new Error(`no request sent at ${t.label} (${q})`);
+      }
+    }
+  }
+});
+
 if (failures.length) {
   console.log(`${failures.length} FAILED, ${passed} passed`);
   for (const f of failures) console.log('  FAIL ' + f);

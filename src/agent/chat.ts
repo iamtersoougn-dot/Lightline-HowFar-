@@ -210,6 +210,12 @@ export function answerOnDevice(
  * What may be sent to the online AI. Light, gen and price figures always; spending totals only
  * if the user switched on "Include money totals". Never alert text, names or account digits.
  */
+/** The server accepts fact texts up to FACT_MAX characters; keep every one under it. */
+export const FACT_MAX = 400;
+function clipFact(text: string): string {
+  return text.length <= FACT_MAX ? text : `${text.slice(0, FACT_MAX - 1)}…`;
+}
+
 export function buildFactsForAi(
   ctx: AgentContext,
   p: LearnedPatterns,
@@ -229,11 +235,13 @@ export function buildFactsForAi(
     petrolCheapest: p.fuel?.cheapest ? `${naira(p.fuel.cheapest.priceNgn)}/L at ${p.fuel.cheapest.location}` : null,
     petrolChangePct: p.fuel && p.fuel.baselineCount >= 2 ? Math.round(p.fuel.changePct) : null,
     banksWithTrouble: ctx.bankWeather.filter((w) => w.statusAdvisory !== 'SMOOTH').map((w) => shortBankName(w.institutionName)).join(', ') || 'none',
-    currentSuggestions: insights
-      .filter((i) => ctx.settings.shareMoneyWithAi || !['SPENDING', 'URGENT_2K', 'BANK_DOWN'].includes(i.kind))
-      .slice(0, 4)
-      .map((i) => i.title)
-      .join(' | ') || 'none'
+    currentSuggestions: clipFact(
+      insights
+        .filter((i) => ctx.settings.shareMoneyWithAi || !['SPENDING', 'URGENT_2K', 'BANK_DOWN'].includes(i.kind))
+        .slice(0, 3)
+        .map((i) => i.title)
+        .join(' | ') || 'none'
+    )
   };
   if (ctx.settings.shareMoneyWithAi) {
     facts.myBank = p.bank.primaryInstitutionName;

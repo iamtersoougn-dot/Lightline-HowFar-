@@ -166,6 +166,7 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
     const now = Date.now();
     const recent = (hits.get(who) || []).filter((t) => now - t < limit.windowMs);
     if (recent.length >= limit.max) {
+      console.error('[chat] too many questions from one address');
       return res.status(429).json({ error: 'Too many questions. Try again in a few minutes.' });
     }
     recent.push(now);
@@ -173,7 +174,10 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
     if (hits.size > 5000) hits.clear(); // keep memory bounded on a small server
 
     const v = validateChatBody(req.body);
-    if (!v.ok) return res.status(400).json({ error: v.error });
+    if (!v.ok) {
+      console.error('[chat] request refused:', v.error);
+      return res.status(400).json({ error: v.error });
+    }
 
     const factsText = JSON.stringify(v.facts);
     const cacheKey = `${v.lang}|${v.question.toLowerCase().replace(/\s+/g, ' ')}|${factsText}`;
