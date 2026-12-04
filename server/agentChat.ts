@@ -70,7 +70,11 @@ export async function callModel(
         signal
       }
     );
-    if (!r.ok) return { status: r.status, text: '' };
+    if (!r.ok) {
+      // Google's error message names the problem (bad key, unknown model, quota); it never contains the key
+      console.error(`[chat] Gemini HTTP ${r.status} (model ${opts.model}):`, (await r.text().catch(() => '')).slice(0, 300));
+      return { status: r.status, text: '' };
+    }
     const data = (await r.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
     };
@@ -151,7 +155,9 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
   const spend = { day: '', calls: 0 };
 
   return async (req: Request, res: Response) => {
+    console.log('[chat] question received');
     if (!opts.apiKey) {
+      console.error('[chat] no AI key set on the server');
       return res.status(503).json({ error: 'AI chat is not configured on this server' });
     }
 
@@ -195,14 +201,18 @@ export function createAgentChatHandler(opts: AgentChatOptions) {
       const user = `Facts (from the user's phone):\n${factsText}\n\nDraft answer computed on the phone:\n${v.draft}\n\nQuestion:\n${v.question}`;
       const { status, text } = await callModel(opts, systemPrompt(v.lang), user, controller.signal);
       if (status !== 200) return res.status(502).json({ error: `AI service error (${status})` });
-      if (!text) return res.status(502).json({ error: 'Empty AI reply' });
+      if (!text) {
+        console.error('[chat] empty AI reply');
+        return res.status(502).json({ error: 'Empty AI reply' });
+      }
 
       // Safeguard: a reply with an unknown number falls back to the phone's own answer
       if (!numbersAreGrounded(text, `${factsText} ${v.draft} ${v.question}`)) {
         return remember({ text: v.draft, grounded: false });
       }
       return remember({ text: text.slice(0, 900), grounded: true });
-    } catch {
+    } catch (err) {
+      console.error('[chat] AI call failed:', (err as Error).message);
       return res.status(504).json({ error: 'AI service timed out' });
     } finally {
       clearTimeout(timer);
