@@ -29,7 +29,7 @@ Entering more than one category is allowed (confirmed). TripWatch is in Best Soc
 **The four things to submit**
 - [x] **1. Working agent:** live since 4 Dec 2026 at **https://lightline-how-far.vercel.app/#demo** (no login needed; opens the labelled demo week). Server: https://lightline-api.onrender.com (Render free, Frankfurt) with Neon Postgres (Frankfurt) and Gemini chat, checked end to end ("Worded by AI from your figures"). Keep both running until 6 May 2027.
 - [ ] **2. Pitch deck:** cover + 12 slides + closing: concept and agent, problem and solution, customers and market (TAM/SAM/SOM), how the agent works (with the demo video), architecture and safety, performance numbers, user validation, competition, revenue model, go-to-market, roadmap, founder's story.
-- [ ] **3. Demo video:** at most 2 min, English, 1080p, face in a webcam box (plan in `docs/DEPLOY.md` step 6).
+- [x] **3. Demo video:** done 8 Dec 2026, `Lightline-demo-2min.mp4` (1:42, 1080p, face box bottom-left; screen recorded from the live link, voice recorded on phone, joined).
 - [ ] **4. Pitch video:** at most 6 min: the demo plus 4 min presenting the deck, face visible throughout; unlisted YouTube, Vimeo or Canva link.
 - [ ] **Portal:** AI Agent Business Canvas answers (each marked Guess / Explained / Demonstrated / Validated).
 
